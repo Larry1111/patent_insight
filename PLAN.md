@@ -72,7 +72,7 @@ PatentsView names ---+         |                      |
 |---|---|
 | `fields` | Field name and the CPC codes that define it |
 | `documents` | One row per publication: number, application number, type, filing and publication dates, title, abstract, CPC codes |
-| `claims` | Claim text, claim number, whether it is independent |
+| `claims` | Independent claims: text and claim number |
 | `companies`, `company_aliases` | Merged company names and the raw variants that map to them |
 | `claim_labels` | Problem, approach, key elements, plus the model and prompt version used |
 | `themes`, `theme_members` | Groups of similar claims |
@@ -151,9 +151,9 @@ Run the 100-patent trial on all three and use the cheapest one that meets the 85
 |---|---|
 | Which field first? | **Decided:** batteries (H01M). |
 | Who is it for first? | Open. Recommended: you, as a private tool. R&D and strategy teams are the likely next audience. This affects wording and sign-in, not the data work. |
-| Where is it hosted? | Open. Decide after the overview page. Any managed Postgres with pgvector works. The five-year database is 877 MB, so it doesn't fit Supabase's 500 MB free plan as it is. |
+| Where is the data hosted? | Supabase's free plan, updated twice a week by GitHub Actions. See [section 14](#14-hosting). Where the dashboard itself runs is still open. |
 
-**Next step:** decide where the data lives, then Milestone 3 on a small batch.
+**Next step:** the first hosted load, then Milestone 3 on a small batch.
 
 ## 11. Milestone 0 results
 
@@ -202,6 +202,13 @@ Loaded on 2026-12-27 with `python -m loader update`: 522 weekly files, none miss
 - **Top 25 check:** done by Claude, not by a person. Every printed name behind them was read and none was merged wrongly. Misspelled names with a handful of patents each are still separate. The large jumps (LG Energy Solution, SK On, AESC) also appear when counting raw names.
 - **Topics:** 17 topics and three uses, defined by CPC codes. No AI labels are used on this page.
 - **New entrants** depend on name rules. A renamed company looks new until a rule is added.
+
+## 14. Hosting
+
+- **Set up on 2026-12-27:** a free Supabase project with empty, private tables, and a GitHub Actions job. The first load waits for the two repository secrets.
+- **Trimmed to fit 500 MB:** dependent claims and background text are no longer stored. That took five years from 862 MB to 355 MB. The overview page is identical on the trimmed data. Both can be read again from the USPTO files if a later step needs them.
+- **Room left:** the account's other project uses 26 MB. Recent years are larger than old ones, by about 24 MB when a 2022 year is swapped for a 2026 one, so the rolling five years will slowly grow.
+- **Free plan limits:** Supabase can pause a project after a week of low activity. The twice-weekly job should prevent that, but it isn't guaranteed. GitHub turns off scheduled jobs in public repositories after 60 days without repository activity.
 
 ## Sources
 

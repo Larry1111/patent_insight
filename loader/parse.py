@@ -10,9 +10,6 @@ CPC_CLASS = re.compile(rb"<section>(\w)</section>\s*<class>(\w+)</class>\s*<subc
 
 REFERS_TO_CLAIM = re.compile(r"\bclaims?\s+\d", re.I)
 CANCELLED = re.compile(r"^[\d\s.,\-–]*\(?\s*cancel", re.I)
-SKIP_SECTION = re.compile(r"RELATED|CROSS|PRIORITY|GOVERNMENT|FEDERAL|SEQUENCE LISTING|INCORPORATION", re.I)
-END_OF_BACKGROUND = re.compile(r"SUMMARY|DISCLOSURE|DRAWING|DETAILED|EMBODIMENT|SOLUTION TO|ADVANTAGEOUS", re.I)
-BACKGROUND_CHARS = 4000
 
 
 class BadFile(Exception):
@@ -48,23 +45,6 @@ def day(value):
         return None
 
 
-def background(root):
-    """The opening of the description, without cross-references, up to the summary or drawings."""
-    parts, size, skipping = [], 0, False
-    for element in root.findall("description/*"):
-        if element.tag == "heading":
-            heading = text(element)
-            if END_OF_BACKGROUND.search(heading) and parts:
-                break
-            skipping = bool(SKIP_SECTION.search(heading))
-        elif element.tag == "p" and not skipping:
-            parts.append(text(element))
-            size += len(parts[-1])
-            if size >= BACKGROUND_CHARS:
-                break
-    return "\n".join(parts)[:BACKGROUND_CHARS]
-
-
 def cpc_codes(root):
     codes = []
     for part in ("main-cpc", "further-cpc"):
@@ -75,6 +55,7 @@ def cpc_codes(root):
 
 
 def claims(root):
+    """The independent claims, as (position, text). They define the invention; the others only narrow it."""
     found = []
     for claim in root.findall(".//claims/claim"):
         body = text(claim)
@@ -82,7 +63,9 @@ def claims(root):
             # Some references to other claims are not marked up, so the text is checked too.
             independent = claim.find(".//claim-ref") is None and not REFERS_TO_CLAIM.search(body)
             found.append((independent, body))
-    return found
+    kept = [(position, body) for position, (independent, body) in enumerate(found, 1) if independent]
+    # A few patents have a slip in the numbering that makes every claim refer to another.
+    return kept or [(1, body) for _, body in found[:1]]
 
 
 def parties(root):
@@ -110,7 +93,6 @@ def parse_document(raw, doc_type):
         "published_on": day(published.findtext("date")),
         "title": text(root.find(".//invention-title")),
         "abstract": text(root.find("abstract")),
-        "background": background(root),
         "cpc": cpc_codes(root),
         "claims": claims(root),
         "parties": parties(root),

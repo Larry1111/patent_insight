@@ -20,7 +20,6 @@ create table if not exists documents (
     source_week        date not null,
     title              text not null,
     abstract           text not null,
-    background         text not null,          -- start of the description, up to the summary
     cpc                text[] not null         -- H01M10/0525, main code first
 );
 create index if not exists documents_published on documents (published_on);
@@ -37,10 +36,9 @@ create table if not exists document_fields (
 alter table document_fields add column if not exists core boolean not null default true;
 create index if not exists document_fields_document on document_fields (document_id);
 
-create table if not exists claims (
+create table if not exists claims (            -- independent claims only, to save space
     document_id text not null references documents on delete cascade,
     position    int  not null,
-    independent boolean not null,
     text        text not null,
     primary key (document_id, position)
 );
@@ -86,4 +84,14 @@ create table if not exists document_topics (
 );
 create index if not exists document_topics_document on document_topics (document_id);
 
-drop view if exists weekly_volume;
+-- Hosted databases such as Supabase can serve tables over the web. This keeps every table private:
+-- only the role that owns them can read or change them.
+do $$
+declare t text;
+begin
+    for t in select c.relname from pg_class c
+             where c.relnamespace = current_schema()::regnamespace and c.relkind = 'r'
+               and not c.relrowsecurity and pg_has_role(c.relowner, 'member') loop
+        execute format('alter table %I enable row level security', t);
+    end loop;
+end $$;

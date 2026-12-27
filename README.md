@@ -30,6 +30,18 @@ The first run loads five years, about 520 weekly files. After that, the same com
 python -m loader status
 ```
 
+## Hosted database
+
+The hosted copy is the Supabase project `patent-insight`, on the free plan. [A GitHub Actions job](.github/workflows/update.yml) updates it every Wednesday and Friday and keeps the last five years. It needs two repository secrets:
+
+| Secret | Value |
+|---|---|
+| `DATABASE_URL` | Supabase's **Session pooler** connection string, with the database password filled in |
+| `USPTO_API_KEY` | Your USPTO key |
+
+- The free plan allows 500 MB for all projects in the account together. Five years take about 355 MB, because only independent claims are stored. The job stops loading once the database passes 420 MB.
+- Tables are closed to Supabase's public web API. Only the database password opens them.
+
 ## Open the dashboard
 
 You need Node 22 or newer and a loaded database.

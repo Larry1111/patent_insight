@@ -22,6 +22,10 @@ from . import companies, db, parse, topics, uspto
 ROOT = Path(__file__).parent.parent
 
 
+class DatabaseFull(Exception):
+    pass
+
+
 def read_config():
     return tomllib.loads((ROOT / "fields.toml").read_text())
 
@@ -50,6 +54,11 @@ def update(conn, args):
     todo = db.files_to_load(conn, files, fields)
     print(f"{len(files)} weekly files since {args.since}, {len(todo)} to load", flush=True)
 
+    # Make room first, so the space is used again.
+    dropped = db.drop_before(conn, args.since) if args.drop_older else 0
+    if dropped:
+        print(f"Dropped {dropped:,} patents from before {args.since}")
+
     failed, limited, done = [], None, 0
     waiting, running = list(reversed(todo)), {}
     with ProcessPoolExecutor(args.workers) as pool:
@@ -64,10 +73,14 @@ def update(conn, args):
                 problem = problem_with(conn, file, total, documents)
                 if problem:
                     raise parse.BadFile(problem)
+                if args.max_mb and db.size_mb(conn) > args.max_mb:
+                    raise DatabaseFull(f"The database has reached its limit of {args.max_mb} MB.")
                 db.save_week(conn, file, fields, total, documents)
-            except uspto.RateLimited as error:
+            except (uspto.RateLimited, DatabaseFull) as error:
                 limited = error  # let running files finish, start no more
             except Exception as error:  # one bad week must not stop the others
+                if conn.closed:
+                    raise
                 failed.append(file.name)
                 print(f"FAILED {file.name}: {type(error).__name__}: {error}", flush=True)
             else:
@@ -76,10 +89,11 @@ def update(conn, args):
                 if not args.keep_files:
                     path.unlink()
 
-    if done:
+    if done or dropped:
         refresh(conn)
+    print(f"Database size: {db.size_mb(conn):.0f} MB")
     if limited:
-        print(f"Stopped early. {limited} Run update again later: loaded weeks are skipped.")
+        print(f"Stopped early. {limited} Loaded weeks are skipped when you run update again.")
     if failed:
         print(f"{len(failed)} files failed: {', '.join(sorted(failed))}. Run update again to retry them.")
     for doc_type in uspto.PRODUCTS:
@@ -118,13 +132,17 @@ def main():
     up.add_argument("--workers", type=int, default=2)
     up.add_argument("--folder", default=ROOT / "downloads", type=Path)
     up.add_argument("--keep-files", action="store_true", help="keep the weekly files (about 83 GB for 5 years)")
+    up.add_argument("--drop-older", action="store_true", help="delete weeks before --since, to keep a rolling window")
+    up.add_argument("--max-mb", type=int, help="stop loading when the database is larger than this")
     commands.add_parser("status")
     commands.add_parser("refresh")
     args = parser.parse_args()
     for name in ["DATABASE_URL"] + ["USPTO_API_KEY"] * (args.command == "update"):
         if not os.environ.get(name):
             sys.exit(f"{name} is not set. See README.md.")
-    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conn:
+    # Shared poolers can't keep prepared statements, and hosted databases cut off long statements.
+    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True, prepare_threshold=None) as conn:
+        conn.execute("set statement_timeout = 0")
         db.create_tables(conn)
         sys.exit({"update": update, "status": status, "refresh": refresh}[args.command](conn, args))
 

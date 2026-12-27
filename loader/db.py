@@ -22,6 +22,17 @@ def usual_total(conn, doc_type):
                         "from source_files where doc_type = %s", [doc_type]).fetchone()[0]
 
 
+def size_mb(conn):
+    return conn.execute("select pg_database_size(current_database())").fetchone()[0] / 1_000_000
+
+
+def drop_before(conn, week):
+    """Forget weeks before this date. Returns how many patents went."""
+    with conn.transaction():
+        conn.execute("delete from source_files where week < %s", [week])
+        return conn.execute("delete from documents where source_week < %s", [week]).rowcount
+
+
 def save_week(conn, file, fields, total, documents):
     """Replace one week in a single transaction, so loading it twice changes nothing."""
     ids = [d["id"] for d in documents]
@@ -34,25 +45,24 @@ def save_week(conn, file, fields, total, documents):
             cur.execute(f"delete from {table} where document_id = any(%s)", [ids])
         cur.executemany(
             """insert into documents (id, doc_type, kind, application_number, filed_on, published_on,
-                                      source_week, title, abstract, background, cpc)
+                                      source_week, title, abstract, cpc)
                values (%(id)s, %(doc_type)s, %(kind)s, %(application_number)s, %(filed_on)s, %(published_on)s,
-                       %(week)s, %(title)s, %(abstract)s, %(background)s, %(cpc)s)
+                       %(week)s, %(title)s, %(abstract)s, %(cpc)s)
                on conflict (id) do update set
                    doc_type = excluded.doc_type, kind = excluded.kind,
                    application_number = excluded.application_number, filed_on = excluded.filed_on,
                    published_on = excluded.published_on, source_week = excluded.source_week,
-                   title = excluded.title, abstract = excluded.abstract,
-                   background = excluded.background, cpc = excluded.cpc""",
+                   title = excluded.title, abstract = excluded.abstract, cpc = excluded.cpc""",
             [{k: v for k, v in d.items() if k not in ("claims", "parties", "fields")} | {"week": file.week}
              for d in documents])
         with cur.copy("copy document_fields (document_id, field) from stdin") as copy:
             for d in documents:
                 for field in d["fields"]:
                     copy.write_row((d["id"], field))
-        with cur.copy("copy claims (document_id, position, independent, text) from stdin") as copy:
+        with cur.copy("copy claims (document_id, position, text) from stdin") as copy:
             for d in documents:
-                for position, (independent, body) in enumerate(d["claims"], 1):
-                    copy.write_row((d["id"], position, independent, body))
+                for position, body in d["claims"]:
+                    copy.write_row((d["id"], position, body))
         with cur.copy("copy parties (document_id, role, position, name, country) from stdin") as copy:
             for d in documents:
                 for position, (role, name, country) in enumerate(d["parties"], 1):

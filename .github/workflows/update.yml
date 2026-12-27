@@ -1,0 +1,33 @@
+# Loads new USPTO files into the hosted database.
+# Grants come out on Tuesdays and applications on Thursdays, so it runs the day after each.
+# The first run loads five years, which can take an hour or more. If it stops early, run it again: it continues.
+name: Update patents
+
+on:
+  schedule:
+    - cron: "23 13 * * 3,5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: update-patents
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Update
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          USPTO_API_KEY: ${{ secrets.USPTO_API_KEY }}
+          PYTHONUNBUFFERED: "1"
+        # The free Supabase plan allows 500 MB for all of the account's projects together.
+        run: python -m loader update --workers 4 --drop-older --max-mb 420

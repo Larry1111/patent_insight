@@ -57,16 +57,21 @@ def test_reads_the_fields(tmp_path):
     doc = read(tmp_path, patent("09000001"))[1][0]
     assert doc["id"] == "US9000001B2"
     assert (doc["filed_on"], doc["published_on"]) == (date(2023, 1, 2), date(2026, 6, 16))
-    assert (doc["abstract"], doc["background"], doc["cpc"]) == ("An abstract.", "Cells overheat.", ["H01M10/0525"])
+    assert (doc["abstract"], doc["cpc"]) == ("An abstract.", ["H01M10/0525"])
     assert doc["parties"] == [("assignee", "Cell Co.", "KR"), ("applicant", "Ann Li", "US")]
 
 
-def test_claims(tmp_path):
+def test_only_independent_claims_are_kept(tmp_path):
     xml = "".join(f"<claim><claim-text>{t}</claim-text></claim>" for t in (
         "1. A battery.", "2. The battery of <claim-ref>claim 1</claim-ref>.",
         "3. The battery according to claim 1.", "4. (canceled)", "5-9. (Cancelled)", "10. A pack that can cancel noise."))
     doc = read(tmp_path, patent(claims=xml))[1][0]
-    assert [c[0] for c in doc["claims"]] == [True, False, False, True]
+    assert doc["claims"] == [(1, "1. A battery."), (4, "10. A pack that can cancel noise.")]
+
+
+def test_first_claim_is_kept_when_all_refer_to_others(tmp_path):
+    xml = "<claim><claim-text>1. The battery of claim 1.</claim-text></claim><claim><claim-text>2. That of claim 1.</claim-text></claim>"
+    assert read(tmp_path, patent(claims=xml))[1][0]["claims"] == [(1, "1. The battery of claim 1.")]
 
 
 def entry(name):
@@ -148,13 +153,14 @@ def test_new_field_makes_old_weeks_load_again(conn, tmp_path):
     assert db.files_to_load(conn, [FILE], FIELDS | {"chips": ["H01L"]}) == [FILE]
 
 
-def run_update(conn, tmp_path, monkeypatch, files, fetch):
+def run_update(conn, tmp_path, monkeypatch, files, fetch, since=date(2026, 1, 1), **options):
     """The real update, with the worker processes swapped for threads so they can be faked."""
     from concurrent.futures import ThreadPoolExecutor
     monkeypatch.setattr(cli, "ProcessPoolExecutor", ThreadPoolExecutor)
     monkeypatch.setattr(cli.uspto, "list_files", lambda t, since: [f for f in files if f.doc_type == t])
     monkeypatch.setattr(cli, "fetch_and_read", fetch)
-    args = type("A", (), dict(since=date(2026, 1, 1), workers=1, folder=tmp_path, keep_files=False))
+    args = type("A", (), dict(since=since, workers=1, folder=tmp_path, keep_files=False,
+                             drop_older=False, max_mb=None) | options)
     return cli.update(conn, args)
 
 
@@ -223,3 +229,41 @@ def test_owners_and_topics_in_the_database(conn, tmp_path):
         assert conn.execute("select document_id, core from document_fields order by 1").fetchall() == \
             [("US12000001B2", True), ("US12000002B2", False)]
         assert conn.execute("select document_id from document_topics").fetchall() == [("US12000001B2",)]
+
+
+def fetch_nothing(tmp_path):
+    def fetch(file, folder, fields):
+        path = tmp_path / file.name
+        path.write_bytes(b"")
+        return path, 8000, []
+    return fetch
+
+
+def test_full_database_stops_the_run(conn, tmp_path, monkeypatch, capsys):
+    assert run_update(conn, tmp_path, monkeypatch, [FILE], fetch_nothing(tmp_path), max_mb=1) == 1
+    assert "reached its limit of 1 MB" in capsys.readouterr().out
+    assert counts(conn)[4] == 0
+
+
+def test_older_weeks_are_dropped_only_when_asked(conn, tmp_path, monkeypatch):
+    db.save_week(conn, FILE, FIELDS, *read(tmp_path, patent()))
+    since = date(2026, 6, 17)
+    run_update(conn, tmp_path, monkeypatch, [], None, since=since)
+    assert counts(conn) == [1, 1, 1, 2, 1]
+    run_update(conn, tmp_path, monkeypatch, [], None, since=since, drop_older=True)
+    assert counts(conn) == [0, 0, 0, 0, 0]
+
+
+def test_tables_are_private(conn):
+    assert conn.execute("select count(*) filter (where not relrowsecurity), count(*) from pg_class "
+                        "where relkind = 'r' and relnamespace = 'public'::regnamespace").fetchone() == (0, 9)
+
+
+def test_lost_connection_stops_the_run(tmp_path, monkeypatch, conn):
+    lost = psycopg.connect(os.environ["TEST_DATABASE_URL"], autocommit=True)
+    def save(*args):
+        lost.close()
+        raise psycopg.OperationalError("connection lost")
+    monkeypatch.setattr(db, "save_week", save)
+    with pytest.raises(psycopg.OperationalError, match="connection lost"):
+        run_update(lost, tmp_path, monkeypatch, [FILE], fetch_nothing(tmp_path))
