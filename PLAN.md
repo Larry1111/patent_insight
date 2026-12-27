@@ -1,6 +1,6 @@
 # Patent Insight: plan
 
-Status: first field confirmed as batteries, 2026-12-27. Milestone 0 is next.
+Status: Milestone 0 (data check) finished 2026-12-27, with one open item: the official USPTO download limits. Milestone 1 is next. See [Milestone 0 results](#11-milestone-0-results).
 
 ## 1. What we're building
 
@@ -26,27 +26,28 @@ It is not another patent search tool. Search is well covered, including by exist
 
 ## 3. Facts about patent data that shape the design
 
-- **Recent filings are invisible.** Most applications publish about 18 months after filing. A chart by filing date always appears to collapse at the end, so the app leads with publication date and shades the last 18 months of any filing-date chart as incomplete.
+- **Recent filings are partly invisible.** Applications generally publish 18 months after their *earliest* filing, which is often a foreign one. Measured from the US filing date, the sampled battery applications took a median of 7.6 months, but 10% took more than 30. A chart by filing date therefore appears to collapse at the end. The app leads with publication date and shades the last 30 months of any filing-date chart as incomplete.
 - **Publication is weekly.** US grants issue on Tuesdays and applications publish on Thursdays. A daily publication chart is a row of spikes, so weekly is the default. Daily stays available and is more useful for filing dates.
 - **One invention can appear twice,** first as an application and later as a grant. The two are linked by application number so totals don't double count.
 - **Applications and grants mean different things.** Application claims show what a company wants; granted claims show what it got.
-- **Company names are messy.** Variants and subsidiaries must be merged before any ranking is trustworthy. Applications may also list an applicant but no assignee.
+- **Company names are messy.** Variants and subsidiaries must be merged before any ranking is trustworthy. Only 46% of sampled battery applications list an assignee, but all list an applicant, so the applicant is the fallback.
+- **H01M is not only batteries.** It also covers fuel cells. About 8% of sampled patents have only fuel-cell codes, so fuel cells are labelled as a separate subtopic that can be switched off.
+- **Weekly files get revised.** The USPTO sometimes reissues a week as `_r1` or `_r2`. The one checked was a full replacement with 26 grants removed, so the loader uses the highest revision for each week.
 
 ## 4. Data sources
 
 | Source | Use | Known | Still to check |
 |---|---|---|---|
-| USPTO Open Data Portal: `PTGRXML` (grants) and `APPXML` (applications) | Weekly updates | Full-text XML without images. Grants from 2002, applications from 2001. Free API key required. | Official rate limits. One third-party tool reports a cap on repeat downloads of the same file, so every file is saved on first download. |
-| Google Patents Public Data on BigQuery | Five-year history | Worldwide basic records; claims text appears to be US-only | How current it is, licence terms, and the cost of scanning claims text |
-| PatentsView, now on the Open Data Portal | Cleaned-up company names | Moved to the portal in March 2026; the Q4 2025 release covers data through 2025-12-31 | Release schedule |
+| USPTO Open Data Portal: `PTGRXML` (grants) and `APPXML` (applications) | Five-year history and weekly updates | Full-text XML without images, current to the week. Free API key required. Five years is 522 files, 83 GB zipped. | Official download limits. Until confirmed, download each file once and keep it. |
+| PatentsView files on the same portal (`PVGPATDIS`, `PVPGPUBDIS`) | Cleaned-up company names | Updated quarterly; covers data through 2025-12-31 | How well its names match battery companies |
 
-If BigQuery turns out to be stale or expensive, the fallback is to load history from the same weekly USPTO files. That means about 520 files, but no second format to support.
+Google's BigQuery dataset was considered for history and dropped. The USPTO files cover the full period and load quickly, and one source means one parser. Names in patents newer than the latest PatentsView release are matched by our own rules until the next release.
 
 ## 5. How it fits together
 
 ```text
 USPTO weekly files --+
-BigQuery history ----+--> Ingestion (Python) --> Postgres + pgvector
+                     +--> Ingestion (Python) --> Postgres + pgvector
 PatentsView names ---+         |                      |
                                v                      v
                      Claude labels claims      Shared SQL queries
@@ -114,26 +115,26 @@ Each one has to pass its check before the next begins.
 
 | # | Milestone | Done when |
 |---|---|---|
-| 0 | **Check the data.** Get an API key, download one grant file and one application file, dry-run the BigQuery query. | Number of patents in the field, history source and real costs are known |
+| 0 | **Check the data.** Done, except for the official download limits. | Number of patents in the field, history source and labelling cost are known |
 | 1 | **Load the field.** Parser, database, five-year history, weekly update. | Counts for sample weeks match the source files; rerunning a week creates no duplicates |
 | 2 | **Overview page.** Volume, companies, subtopics. | The top 25 companies are checked by hand for bad merges |
 | 3 | **Claim insights.** Labels, themes, emerging flags. | At least 85% of 100 hand-checked labels are right, and someone who knows the field finds the themes useful |
 | 4 | **MCP server.** The four tools above. | Answers match the dashboard for the same question |
 | 5 | **Weekly digest and deployment.** | Two weekly updates in a row run without help |
 
-**Milestone 3 is the go/no-go point.** If the claim insights aren't useful, change the approach before adding fields. A 100-patent trial of the labelling can run as soon as Milestone 0 is done, to find out early.
+**Milestone 3 is the go/no-go point.** If the claim insights aren't useful, change the approach before adding fields. A 100-patent trial of the labelling can run now, on the files already sampled, to find out early.
 
 ## 9. Costs and risks
 
-**Claim labelling estimate.** Assumes 2,000 input and 600 output tokens per patent at December 2026 list prices with the 50% batch discount. The 50,000-patent total is a placeholder until Milestone 0.
+**Claim labelling estimate.** Assumes 2,000 input and 600 output tokens per patent at December 2026 list prices with the 50% batch discount. The input figure looks safe: the sampled abstracts and independent claims average roughly 500 to 700 tokens before instructions. The output figure is still a guess until the trial.
 
-| Claude tier | Per 1,000 patents | 50,000 patents |
+| Claude tier | Per 1,000 patents | About 95,000 patents |
 |---|---|---|
-| Opus | $10.00 | $500 |
-| Sonnet | $5.00 | $250 |
-| Haiku | $0.25 | $12.50 |
+| Opus | $10.00 | $950 |
+| Sonnet | $5.00 | $475 |
+| Haiku | $0.25 | $24 |
 
-Run the 100-patent trial on all three and use the cheapest one that meets the 85% bar. Hosting and BigQuery costs are not estimated yet.
+Run the 100-patent trial on all three and use the cheapest one that meets the 85% bar. Hosting costs are not estimated yet.
 
 | Risk | Response |
 |---|---|
@@ -152,7 +153,26 @@ Run the 100-patent trial on all three and use the cheapest one that meets the 85
 | Who is it for first? | Open. Recommended: you, as a private tool. R&D and strategy teams are the likely next audience. This affects wording and sign-in, not the data work. |
 | Where is it hosted? | Open. Decide at Milestone 1. Any managed Postgres with pgvector works. |
 
-**Next step:** Milestone 0. It needs a free USPTO Open Data Portal API key, and a Google Cloud project for the BigQuery check.
+**Next step:** Milestone 1. The USPTO API key is in place and no Google Cloud project is needed.
+
+## 11. Milestone 0 results
+
+Measured on 2026-12-27 from six grant weeks and six application weeks between March 2022 and December 2026. A patent counts as in the field if any of its CPC codes is H01M.
+
+| | Grants | Applications |
+|---|---|---|
+| Battery patents in the sample | 708 | 1,485 |
+| Per week, average (range) | 118 (94 to 147) | 248 (153 to 326) |
+| Five-year estimate | about 31,000 | about 65,000 |
+| Independent claims per patent | 1.8 | 1.8 |
+| Lists an assignee | 98% | 46% |
+| Months from US filing to publication, median | 39.5 | 7.6 |
+
+- **Total:** about 95,000 publications over five years. This is a rough estimate from 12 files; the low and high weeks would give 64,000 to 123,000.
+- **Data quality:** every sampled battery record parsed and had a filing date, an abstract and at least one independent claim.
+- **Speed:** 10 files downloaded in 12 seconds and were read in 28. At that rate the five-year history takes under an hour, unless a download limit applies.
+- **Company names:** fixing only capitals and punctuation merged 379 grant names into 342, so real name matching is still needed.
+- **Not confirmed:** the official USPTO download limits. The page is https://data.uspto.gov/apis/api-rate-limits, but it did not load from the development environment.
 
 ## Sources
 
@@ -160,6 +180,5 @@ Run the 100-patent trial on all three and use the cheapest one that meets the 85
 - [PatentsView Q4 2025 release](https://www.uspto.gov/subscription-center/2026/patentsview-releases-q4-2025-data-update)
 - [USPTO bulk data to Open Data Portal mapping](https://data.uspto.gov/documents/documents/BDSS-to-ODP-API-Mapping.pdf)
 - [Patent application full text, 2001 to present](https://catalog.data.gov/dataset/patent-application-full-text-2001-present)
-- [Google Patents Public Data](https://github.com/google/patents-public-data)
 - [CPC definition of H01M](https://www.uspto.gov/web/patents/classification/cpc/html/defH01M.html)
 - [Example of an existing patent MCP server](https://cdn.jsdelivr.net/npm/patents-mcp-server@1.0.4/README.md)
