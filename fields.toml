@@ -1,0 +1,5 @@
+# Each field is defined by the CPC classes that belong to it.
+# After adding a field, run `python -m loader update`: loaded weeks are read again for it.
+[batteries]
+name = "Batteries"
+cpc = ["H01M"]

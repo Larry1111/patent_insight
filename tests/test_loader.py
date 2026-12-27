@@ -1,0 +1,177 @@
+"""Run with: pytest. Database tests need TEST_DATABASE_URL, an empty database they may wipe."""
+import os
+import zipfile
+from datetime import date
+
+import psycopg
+import pytest
+
+from loader import __main__ as cli
+from loader import db, parse, uspto
+
+FIELDS = {"batteries": ["H01M"]}
+
+
+def patent(number="12000001", kind="B2", cls="01", subclass="M", application="17000001", claims=None, root="us-patent-grant"):
+    claims = claims or '<claim num="1"><claim-text>1. A battery.</claim-text></claim>'
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE {root} SYSTEM "x.dtd" [ ]>
+<{root}><us-bibliographic-data-grant>
+<publication-reference><document-id><country>US</country><doc-number>{number}</doc-number><kind>{kind}</kind><date>20260616</date></document-id></publication-reference>
+<application-reference><document-id><doc-number>{application}</doc-number><date>20230102</date></document-id></application-reference>
+<classifications-cpc><main-cpc><classification-cpc><section>H</section><class>{cls}</class><subclass>{subclass}</subclass><main-group>10</main-group><subgroup>0525</subgroup></classification-cpc></main-cpc></classifications-cpc>
+<invention-title>Cell</invention-title>
+<us-parties><us-applicants><us-applicant><addressbook><last-name>Li</last-name><first-name>Ann</first-name><address><country>US</country></address></addressbook></us-applicant></us-applicants></us-parties>
+<assignees><assignee><addressbook><orgname>Cell  Co.</orgname><address><country>KR</country></address></addressbook></assignee></assignees>
+</us-bibliographic-data-grant>
+<abstract><p>An  abstract.</p></abstract>
+<description><heading>CROSS-REFERENCE TO RELATED APPLICATIONS</heading><p>Claims priority.</p><heading>BACKGROUND</heading><p>Cells overheat.</p><heading>SUMMARY</heading><p>We fixed it.</p></description>
+<claims>{claims}</claims></{root}>
+"""
+
+
+def weekly(tmp_path, *patents, name="ipg260616.zip"):
+    path = tmp_path / name
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("x.xml", "".join(patents))
+    return path
+
+
+def read(tmp_path, *patents):
+    return parse.read_weekly_file(weekly(tmp_path, *patents), "grant", FIELDS)
+
+
+def test_keeps_only_our_fields_and_counts_everything(tmp_path):
+    listing = '<?xml version="1.0"?>\n<sequence-cwu><x/></sequence-cwu>\n'
+    total, docs = read(tmp_path, patent(), listing, patent("12000002", subclass="L"), patent("12000003", cls="02"))
+    assert (total, [d["id"] for d in docs]) == (3, ["US12000001B2"])
+
+
+def test_reads_the_fields(tmp_path):
+    doc = read(tmp_path, patent("09000001"))[1][0]
+    assert doc["id"] == "US9000001B2"
+    assert (doc["filed_on"], doc["published_on"]) == (date(2023, 1, 2), date(2026, 6, 16))
+    assert (doc["abstract"], doc["background"], doc["cpc"]) == ("An abstract.", "Cells overheat.", ["H01M10/0525"])
+    assert doc["parties"] == [("assignee", "Cell Co.", "KR"), ("applicant", "Ann Li", "US")]
+
+
+def test_claims(tmp_path):
+    xml = "".join(f"<claim><claim-text>{t}</claim-text></claim>" for t in (
+        "1. A battery.", "2. The battery of <claim-ref>claim 1</claim-ref>.",
+        "3. The battery according to claim 1.", "4. (canceled)", "5-9. (Cancelled)", "10. A pack that can cancel noise."))
+    doc = read(tmp_path, patent(claims=xml))[1][0]
+    assert [c[0] for c in doc["claims"]] == [True, False, False, True]
+
+
+def entry(name):
+    return {"fileName": name, "fileDownloadURI": "u", "fileSize": 1}
+
+
+def test_newest_revision_wins_and_date_comes_from_the_name():
+    files = uspto.newest_revisions(
+        [entry(n) for n in ("ipg260106_r1.zip", "ipg260106_r2.zip", "ipg260106.zip", "ipg260113.zip", "ipg200107.zip", "x.dtd")],
+        "grant", date(2025, 1, 1))
+    assert [(f.name, f.week) for f in files] == [("ipg260106_r2.zip", date(2026, 1, 6)), ("ipg260113.zip", date(2026, 1, 13))]
+
+
+class Reply:
+    def __init__(self, status=200, location=None, body=b"abc"):
+        self.status_code, self.headers = status, {"Location": location} if location else {}
+        self.is_redirect, self.body = bool(location), body
+
+    def raise_for_status(self): pass
+    def iter_content(self, size): yield self.body
+
+
+def test_download_keeps_our_key_off_the_other_host(tmp_path, monkeypatch):
+    calls = []
+    def get(url, headers=None, **_):
+        calls.append((url, headers))
+        return Reply(302, "https://files/x") if len(calls) == 1 else Reply()
+    monkeypatch.setenv("USPTO_API_KEY", "secret")
+    monkeypatch.setattr(uspto.requests, "get", get)
+    file = uspto.WeeklyFile("ipg260616.zip", "grant", date(2026, 6, 16), 0, "https://api/x", 3)
+    assert uspto.download(file, tmp_path).read_bytes() == b"abc"
+    assert calls == [("https://api/x", {"X-API-KEY": "secret"}), ("https://files/x", None)]
+    uspto.download(file, tmp_path)
+    assert len(calls) == 2  # not downloaded again
+    calls.clear()
+    with pytest.raises(IOError):  # cut-off download
+        uspto.download(file._replace(name="ipg260623.zip", size=99), tmp_path)
+    assert not (tmp_path / "ipg260623.zip").exists()
+
+
+@pytest.fixture
+def conn():
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL is not set")
+    with psycopg.connect(url, autocommit=True) as c:
+        c.execute("drop schema public cascade; create schema public")
+        db.create_tables(c)
+        yield c
+
+
+def counts(conn):
+    return [conn.execute(f"select count(*) from {t}").fetchone()[0]
+            for t in ("documents", "document_fields", "claims", "parties", "source_files")]
+
+
+FILE = uspto.WeeklyFile("ipg260616.zip", "grant", date(2026, 6, 16), 0, "u", 1)
+
+
+def test_loading_a_week_twice_changes_nothing(conn, tmp_path):
+    total, docs = read(tmp_path, patent(), patent("12000002"))
+    for _ in range(2):
+        db.save_week(conn, FILE, FIELDS, total, docs)
+        assert counts(conn) == [2, 2, 2, 4, 1]
+
+
+def test_reissued_week_replaces_the_old_one(conn, tmp_path):
+    db.save_week(conn, FILE, FIELDS, *read(tmp_path, patent(), patent("12000002")))
+    newer = FILE._replace(name="ipg260616_r1.zip", revision=1)
+    assert db.files_to_load(conn, [FILE], FIELDS) == []
+    assert db.files_to_load(conn, [newer], FIELDS) == [newer]
+    db.save_week(conn, newer, FIELDS, *read(tmp_path, patent()))
+    assert counts(conn) == [1, 1, 1, 2, 1]
+    assert db.files_to_load(conn, [newer], FIELDS) == []
+
+
+def test_new_field_makes_old_weeks_load_again(conn, tmp_path):
+    db.save_week(conn, FILE, FIELDS, *read(tmp_path, patent()))
+    assert db.files_to_load(conn, [FILE], FIELDS | {"chips": ["H01L"]}) == [FILE]
+
+
+def run_update(conn, tmp_path, monkeypatch, files, fetch):
+    """The real update, with the worker processes swapped for threads so they can be faked."""
+    from concurrent.futures import ThreadPoolExecutor
+    monkeypatch.setattr(cli, "ProcessPoolExecutor", ThreadPoolExecutor)
+    monkeypatch.setattr(cli.uspto, "list_files", lambda t, since: [f for f in files if f.doc_type == t])
+    monkeypatch.setattr(cli, "fetch_and_read", fetch)
+    args = type("A", (), dict(since=date(2026, 1, 1), workers=1, folder=tmp_path, keep_files=False))
+    return cli.update(conn, args)
+
+
+def test_bad_week_is_reported_and_good_data_kept(conn, tmp_path, monkeypatch, capsys):
+    total, docs = read(tmp_path, patent())
+    db.save_week(conn, FILE, FIELDS, 8000, docs)
+    small = FILE._replace(name="ipg260616_r1.zip", revision=1)
+    good = FILE._replace(name="ipg260623.zip", week=date(2026, 6, 23))
+    def fetch(file, folder, fields):
+        path = tmp_path / file.name
+        path.write_bytes(b"")
+        return (path, 12, []) if file == small else (path, 8000, [])
+    assert run_update(conn, tmp_path, monkeypatch, [small, good], fetch) == 1
+    assert "FAILED ipg260616_r1.zip" in capsys.readouterr().out
+    assert counts(conn)[0] == 1 and conn.execute("select count(*) from source_files").fetchone()[0] == 2
+    assert not (tmp_path / good.name).exists()
+
+
+def test_download_limit_stops_the_run(conn, tmp_path, monkeypatch, capsys):
+    files = [FILE._replace(name=f"ipg2606{d:02}.zip", week=date(2026, 6, d)) for d in range(1, 9)]
+    tried = []
+    def fetch(file, folder, fields):
+        tried.append(file)
+        raise uspto.RateLimited("limit")
+    assert run_update(conn, tmp_path, monkeypatch, files, fetch) == 1
+    assert len(tried) < len(files) and "Stopped early" in capsys.readouterr().out
