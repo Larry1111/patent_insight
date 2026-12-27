@@ -1,6 +1,6 @@
 # Patent Insight: plan
 
-Status: draft for review, 2026-12-27. No code has been written yet.
+Status: first field confirmed as batteries, 2026-12-27. Milestone 0 is next.
 
 ## 1. What we're building
 
@@ -8,7 +8,7 @@ A dashboard and MCP server that show where invention in a technical field is hea
 
 It is not another patent search tool. Search is well covered, including by existing MCP servers. The value here is the trend and claims analysis on top, with every insight linked to the patents behind it.
 
-**First version:** one field, US patents only, about five years of history. This plan assumes batteries (CPC class H01M), but the field is a setting, not something built into the code (see [Decisions needed](#10-decisions-needed)).
+**First version:** one field, US patents only, about five years of history. The first field is batteries (CPC class H01M). The field is a setting, not something built into the code, so others can be added later.
 
 **Not in the first version:** non-US patents, legal advice or freedom-to-operate opinions, patent drafting, public sign-up, billing.
 
@@ -144,15 +144,15 @@ Run the 100-patent trial on all three and use the cheapest one that meets the 85
 | Users treat output as legal advice | State clearly that it is research information |
 | MCP server is exposed publicly | Require a token from the start; add OAuth and usage limits before opening it to others |
 
-## 10. Decisions needed
+## 10. Decisions
 
-| Decision | Recommendation |
+| Decision | Status |
 |---|---|
-| Which field first? | Batteries, because H01M is a fairly clean definition. A field you know well is better still, since you'll spot bad insights faster. |
-| Who is it for first? | You, as a private tool. R&D and strategy teams are the likely next audience. This affects wording and sign-in, not the data work. |
-| Where is it hosted? | Decide at Milestone 1. Any managed Postgres with pgvector works. |
+| Which field first? | **Decided:** batteries (H01M). |
+| Who is it for first? | Open. Recommended: you, as a private tool. R&D and strategy teams are the likely next audience. This affects wording and sign-in, not the data work. |
+| Where is it hosted? | Open. Decide at Milestone 1. Any managed Postgres with pgvector works. |
 
-**Next step after approval:** Milestone 0. It needs a free USPTO Open Data Portal API key, and a Google Cloud project for the BigQuery check.
+**Next step:** Milestone 0. It needs a free USPTO Open Data Portal API key, and a Google Cloud project for the BigQuery check.
 
 ## Sources
 
