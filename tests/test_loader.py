@@ -47,6 +47,12 @@ def test_keeps_only_our_fields_and_counts_everything(tmp_path):
     assert (total, [d["id"] for d in docs]) == (3, ["US12000001B2"])
 
 
+def test_documents_joined_on_one_line(tmp_path):
+    listing = '<?xml version="1.0"?>\r\n<sequence-cwu><x/></sequence-cwu>'
+    total, docs = read(tmp_path, listing, patent().strip(), patent("12000002").strip(), listing)
+    assert (total, [d["id"] for d in docs]) == (2, ["US12000001B2", "US12000002B2"])
+
+
 def test_reads_the_fields(tmp_path):
     doc = read(tmp_path, patent("09000001"))[1][0]
     assert doc["id"] == "US9000001B2"

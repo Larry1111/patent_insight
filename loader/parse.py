@@ -23,10 +23,16 @@ def split_documents(stream):
     """A weekly file is thousands of XML documents joined end to end."""
     lines = []
     for line in stream:
-        if line.startswith(b"<?xml") and lines:
-            yield b"".join(lines)
-            lines = []
-        lines.append(line)
+        # A new document usually starts on its own line, but can follow the last one directly.
+        before, start, rest = line.partition(b"<?xml ")
+        if start:
+            if before.strip():
+                lines.append(before)
+            if lines:
+                yield b"".join(lines)
+            lines = [start + rest]
+        else:
+            lines.append(line)
     if lines:
         yield b"".join(lines)
 
