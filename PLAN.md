@@ -1,6 +1,6 @@
 # Patent Insight: plan
 
-Status: Milestone 0 (data check) finished 2026-12-27, with one open item: the official USPTO download limits. Milestone 1 is next. See [Milestone 0 results](#11-milestone-0-results).
+Status: the data check (Milestone 0) and the data loader (Milestone 1) finished 2026-12-27. The overview page (Milestone 2) is next. See [Milestone 1 results](#12-milestone-1-results).
 
 ## 1. What we're building
 
@@ -116,13 +116,13 @@ Each one has to pass its check before the next begins.
 | # | Milestone | Done when |
 |---|---|---|
 | 0 | **Check the data.** Done, except for the official download limits. | Number of patents in the field, history source and labelling cost are known |
-| 1 | **Load the field.** Parser, database, five-year history, weekly update. | Counts for sample weeks match the source files; rerunning a week creates no duplicates |
+| 1 | **Load the field.** Done, in a temporary database. Parser, database, five-year history, weekly update. | Counts for sample weeks match the source files; rerunning a week creates no duplicates |
 | 2 | **Overview page.** Volume, companies, subtopics. | The top 25 companies are checked by hand for bad merges |
 | 3 | **Claim insights.** Labels, themes, emerging flags. | At least 85% of 100 hand-checked labels are right, and someone who knows the field finds the themes useful |
 | 4 | **MCP server.** The four tools above. | Answers match the dashboard for the same question |
 | 5 | **Weekly digest and deployment.** | Two weekly updates in a row run without help |
 
-**Milestone 3 is the go/no-go point.** If the claim insights aren't useful, change the approach before adding fields. A 100-patent trial has been labelled early to find out sooner, and is waiting for its hand check. Results so far are in [trials/labelling](trials/labelling/README.md).
+**Milestone 3 is the go/no-go point.** If the claim insights aren't useful, change the approach before adding fields. A 100-patent trial has been labelled early to find out sooner, and its hand check is optional and postponed: the labels are promising but unproven until people have used them in the app on a small batch. Results so far are in [trials/labelling](trials/labelling/README.md).
 
 ## 9. Costs and risks
 
@@ -151,9 +151,9 @@ Run the 100-patent trial on all three and use the cheapest one that meets the 85
 |---|---|
 | Which field first? | **Decided:** batteries (H01M). |
 | Who is it for first? | Open. Recommended: you, as a private tool. R&D and strategy teams are the likely next audience. This affects wording and sign-in, not the data work. |
-| Where is it hosted? | Open. Decide at Milestone 1. Any managed Postgres with pgvector works. |
+| Where is it hosted? | Open. Decide after the overview page. Any managed Postgres with pgvector works. The five-year database is 877 MB, so it doesn't fit Supabase's 500 MB free plan as it is. |
 
-**Next step:** Milestone 1. The USPTO API key is in place and no Google Cloud project is needed.
+**Next step:** Milestone 2, the overview page. It needs company names merged first.
 
 ## 11. Milestone 0 results
 
@@ -173,6 +173,26 @@ Measured on 2026-12-27 from six grant weeks and six application weeks between Ma
 - **Speed:** 10 files downloaded in 12 seconds and were read in 28. At that rate the five-year history takes under an hour, unless a download limit applies.
 - **Company names:** fixing only capitals and punctuation merged 379 grant names into 342, so real name matching is still needed.
 - **Not confirmed:** the official USPTO download limits. The page is https://data.uspto.gov/apis/api-rate-limits, but it did not load from the development environment.
+
+## 12. Milestone 1 results
+
+Loaded on 2026-12-27 with `python -m loader update`: 522 weekly files, none missing.
+
+| Published in | Battery applications | Battery grants |
+|---|---|---|
+| 2022 | 9,129 | 5,554 |
+| 2023 | 10,971 | 5,382 |
+| 2024 | 12,717 | 6,101 |
+| 2025 | 13,545 | 6,477 |
+| 2026 (to 24 December) | 15,676 | 7,430 |
+| **Five years, including the last week of 2021** | **62,202** | **31,050** |
+
+- **Total:** 93,252 publications from 74,750 separate applications. An application and its later grant count as two publications.
+- **Sample weeks:** all 12 match the Milestone 0 counts, patent for patent. Loading them again created no duplicates.
+- **Completeness:** total applications per week, across all fields, match PatentsView in 208 of 209 weeks through 2025. In the other week we have one more. PatentsView has no 2026 data yet, so 2026 is not checked this way.
+- **Unused numbers:** about 4,400 application numbers in 2023 appear in neither the weekly files nor PatentsView. They are not a loading error.
+- **Known oddities:** 12 records have no abstract, 71 have no background text and 10 have no claim marked independent.
+- **Not done yet:** the weekly update is a command, not a schedule. Scheduling needs a permanent database.
 
 ## Sources
 

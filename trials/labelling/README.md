@@ -8,7 +8,7 @@ Tests whether Claude can label battery patent claims well enough to build on, an
 - `labels_agents.json`: labels from the first run, by tier
 - `blind_key.json`: which tier is A, B or C on the hand-check page. Don't open it before finishing the check.
 
-**Status:** labelled on 2026-12-27 with helper agents, not yet hand-checked. `run_trial.py` itself has only been tested with a stand-in client.
+**Status:** labelled on 2026-12-27 with helper agents. The hand check is optional and postponed. `run_trial.py` itself has only been tested with a stand-in client.
 
 ## First run, with helper agents
 
