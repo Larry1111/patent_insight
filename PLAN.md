@@ -122,7 +122,7 @@ Each one has to pass its check before the next begins.
 | 4 | **MCP server.** The four tools above. | Answers match the dashboard for the same question |
 | 5 | **Weekly digest and deployment.** | Two weekly updates in a row run without help |
 
-**Milestone 3 is the go/no-go point.** If the claim insights aren't useful, change the approach before adding fields. A 100-patent trial of the labelling can run now, on the files already sampled, to find out early.
+**Milestone 3 is the go/no-go point.** If the claim insights aren't useful, change the approach before adding fields. A 100-patent trial has been labelled early to find out sooner, and is waiting for its hand check. Results so far are in [trials/labelling](trials/labelling/README.md).
 
 ## 9. Costs and risks
 

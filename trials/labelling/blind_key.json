@@ -1,0 +1,502 @@
+{
+ "US12392834B2": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US11670795B2": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20250266513A1": {
+  "A": "opus",
+  "B": "sonnet",
+  "C": "haiku"
+ },
+ "US11670750B2": {
+  "A": "opus",
+  "B": "sonnet",
+  "C": "haiku"
+ },
+ "US20240283008A1": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US20240283065A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20250266454A1": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US12671134B2": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US20220093927A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20240282947A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US12840285B2": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20250266446A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US12840267B2": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20260415915A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US12068448B2": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US12840265B2": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US12068456B2": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20250266455A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20260183583A1": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20260188769A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20260188814A1": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20230175604A1": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US11279258B1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US20260188786A1": {
+  "A": "opus",
+  "B": "sonnet",
+  "C": "haiku"
+ },
+ "US20260415845A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20220093929A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US20260188826A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US12840326B2": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20260415945A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US11670774B2": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US20240282987A1": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US20240280320A1": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US20260416130A1": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US12391107B2": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US12840297B2": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US20250266578A1": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US12838060B2": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US12671129B2": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US20260415947A1": {
+  "A": "opus",
+  "B": "sonnet",
+  "C": "haiku"
+ },
+ "US20260415755A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20260415908A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US20220093922A1": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20260415846A1": {
+  "A": "opus",
+  "B": "sonnet",
+  "C": "haiku"
+ },
+ "US12394792B2": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US11283301B2": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20260415756A1": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US20230178725A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US11668757B2": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US20240282955A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US12391143B2": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US20250261746A1": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20260184572A1": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US12840245B2": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US20260188838A1": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20260188750A1": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US20240282914A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US12840320B2": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US20240282535A1": {
+  "A": "opus",
+  "B": "sonnet",
+  "C": "haiku"
+ },
+ "US20260188858A1": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US11670786B2": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20230178851A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US20260188718A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US12671120B2": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US20220093909A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US11666789B2": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20260188731A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20220093934A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US12394804B2": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US20240282985A1": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20260184562A1": {
+  "A": "opus",
+  "B": "sonnet",
+  "C": "haiku"
+ },
+ "US20240278681A1": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US12391636B2": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US20260188711A1": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20240283092A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20240283001A1": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20250266456A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US12394873B2": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US20260415809A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US11670463B2": {
+  "A": "opus",
+  "B": "sonnet",
+  "C": "haiku"
+ },
+ "US20260415878A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US20230177890A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20240282943A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US20220094013A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US12837368B2": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US12068480B2": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20220094008A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20260188641A1": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US12671096B2": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US12068511B2": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US20260188645A1": {
+  "A": "haiku",
+  "B": "opus",
+  "C": "sonnet"
+ },
+ "US20250266562A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US12068495B2": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US20260415985A1": {
+  "A": "opus",
+  "B": "sonnet",
+  "C": "haiku"
+ },
+ "US20260188767A1": {
+  "A": "opus",
+  "B": "haiku",
+  "C": "sonnet"
+ },
+ "US20230178753A1": {
+  "A": "sonnet",
+  "B": "opus",
+  "C": "haiku"
+ },
+ "US20260415858A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US12068447B2": {
+  "A": "haiku",
+  "B": "sonnet",
+  "C": "opus"
+ },
+ "US20240282908A1": {
+  "A": "sonnet",
+  "B": "haiku",
+  "C": "opus"
+ },
+ "US20250262954A1": {
+  "A": "opus",
+  "B": "sonnet",
+  "C": "haiku"
+ },
+ "US11670788B2": {
+  "A": "opus",
+  "B": "sonnet",
+  "C": "haiku"
+ }
+}
