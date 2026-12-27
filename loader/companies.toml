@@ -1,0 +1,70 @@
+# Names that belong to one company but differ by more than spelling.
+# A name matches after capitals, punctuation and legal endings are removed. End with * to match any longer name too.
+#
+# Joined: a company's own legal entities, renamed companies, and patent-holding units.
+# Kept apart: group members that run separate businesses, such as LG Chem and LG Energy Solution,
+# Samsung SDI and Samsung Electronics, or Hyundai Motor and Kia.
+
+"CATL" = ["Contemporary Amperex*", "Jiangsu Contemporary Amperex*", "CATL*"]
+"ATL (Amperex)" = ["Ningde Amperex*", "Dongguan Amperex*", "Amperex Technology", "Dongguan Poweramp*"]
+"Brunp Recycling" = ["Guangdong Brunp*", "Hunan Brunp*", "Yichang Brunp*"]
+"LG Energy Solution" = ["LG Energy Solution", "LG Energy Solutions"]
+"LG Chem" = ["LG Chem", "LG Chern"]
+"SK On and SK Innovation" = ["SK On", "SK Innovation"]     # SK On took over its parent's battery business in 2021
+"Samsung Electro-Mechanics" = ["Samsung Electro-Mechanics"]
+"Toyota Motor" = ["Toyota Jidosha*", "Toyota Motor*", "Toyota Research Institute"]
+"Toyota Industries" = ["Toyota Jidoshokki"]
+"Toyota Central R&D Labs" = ["Toyota Chuo Kenkyusho"]
+"Toyota Battery (Primearth)" = ["Toyota Battery", "Primearth EV Energy"]     # renamed in 2024
+"Panasonic" = ["Panasonic*", "Sanyo Electric", "Sanyo Electrics"]
+"Honda Motor" = ["Honda Motor", "American Honda Motor"]
+"Hyundai Motor" = ["Hyundai Motor"]
+"Kia" = ["Kia", "Kia Motors"]
+"General Motors" = ["GM Global Technology Operations", "GM Cruise*", "General Motors*"]
+"Ford" = ["Ford Global Technologies", "Ford Motor"]
+"BMW" = ["Bayerische Motoren Werke", "BMW*"]
+"Volkswagen" = ["Volkswagen", "PowerCo"]
+"Porsche" = ["Dr. Ing. h.c. F. Porsche", "Porsche*"]
+"Mercedes-Benz" = ["Mercedes-Benz*", "Daimler"]
+"Stellantis" = ["Stellantis*", "FCA US", "PSA Automobiles"]
+"Nissan Motor" = ["Nissan Motor", "Nissan North America"]
+"Rivian" = ["Rivian*"]
+"Tesla" = ["Tesla", "Tesla Motors*"]
+"Murata Manufacturing" = ["Murata Manufacturing"]
+"Bosch" = ["Robert Bosch*", "Bosch*"]
+"BYD" = ["BYD"]
+"GS Yuasa" = ["GS Yuasa*"]
+"EVE Energy" = ["EVE Energy*", "EVE Power", "Huizhou EVE*", "Qujing EVE*"]
+"CosMX" = ["Zhuhai CosMX*"]
+"Hithium" = ["Xiamen Hithium*", "Shenzhen Hithium*", "Hithium*"]
+"CALB" = ["CALB*"]
+"AESC" = ["AESC", "AESC Japan", "AESC Dynamics*", "AESC Intelligent*", "AESC Jiangsu", "AESC Shanghai", "Envision AESC*", "Envision Dynamics*", "Envision Intelligent Innovation*"]
+"Gotion" = ["Gotion", "Hefei Gotion*"]
+"SVOLT" = ["SVOLT*"]
+"Farasis" = ["Farasis*"]
+"Northvolt" = ["Northvolt*"]
+"Jinko" = ["Jinko*", "Zhejiang Jinko*"]
+"Sungrow" = ["Sungrow*"]
+"Huawei" = ["Huawei*"]
+"Toshiba" = ["Toshiba", "Toshiba Energy Systems & Solutions", "Toshiba Infrastructure Systems & Solutions", "Toshiba International"]
+"Sony" = ["Sony", "Sony Group"]
+"Maxell" = ["Maxell", "Maxell Holdings"]
+"POSCO" = ["POSCO", "POSCO Holdings"]
+"POSCO Future M" = ["POSCO Future M", "POSCO Chemical"]     # renamed in 2023
+"Resonac" = ["Resonac", "Showa Denko", "Showa Denko Materials", "Hitachi Chemical"]     # renamed in 2023
+"Resonac Packaging" = ["Resonac Packaging", "Showa Denko Packaging"]
+"Clarios" = ["Clarios*", "CPS Technology Holdings", "CPS Technology Holding"]
+"Milwaukee Tool" = ["Milwaukee Electric Tool"]
+"QuantumScape" = ["QuantumScape*"]
+"Volvo Trucks" = ["Volvo Truck"]
+"Volvo Cars" = ["Volvo Car"]
+"University of California" = ["Regents of the University of California"]
+"Argonne National Laboratory" = ["UChicago Argonne"]
+"CEA (France)" = ["Commissariat a l'energie atomique*"]
+"Syensqo (formerly Solvay Specialty Polymers)" = ["Syensqo*", "Solvay Specialty Polymers*"]     # renamed in 2023
+"Geely" = ["Geely*", "Zhejiang Geely*"]
+"Fortescue Zero" = ["Fortescue Zero", "WAE Technologies", "Williams Advanced Engineering"]     # renamed in 2024
+"Mitsui Kinzoku" = ["Mitsui Kinzoku*", "Mitsui Mining & Smelting"]     # renamed in 2025
+"Zacros" = ["Zacros", "Fujimori Kogyo"]     # renamed in 2024
+"Mektec" = ["Mektec*", "Nippon Mektron"]     # renamed
+"Nanoramic" = ["Nanoramic*", "FastCAP*"]

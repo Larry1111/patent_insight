@@ -7,7 +7,7 @@ import psycopg
 import pytest
 
 from loader import __main__ as cli
-from loader import db, parse, uspto
+from loader import companies, db, parse, topics, uspto
 
 FIELDS = {"batteries": ["H01M"]}
 
@@ -181,3 +181,45 @@ def test_download_limit_stops_the_run(conn, tmp_path, monkeypatch, capsys):
         raise uspto.RateLimited("limit")
     assert run_update(conn, tmp_path, monkeypatch, files, fetch) == 1
     assert len(tried) < len(files) and "Stopped early" in capsys.readouterr().out
+
+
+def test_company_names_merge_spellings_and_listed_entities():
+    names = {"LG ENERGY SOLUTION, LTD.": 9, "LG Energy Solution Ltd": 1, "LG CHEM, LTD.": 5,
+             "CONTEMPORARY AMPEREX TECHNOLOGY (HONK KONG) LIMITED": 1, "Contemporary Amperex Technology Co., Limited": 3,
+             "HYUNDAI MOBIS CO., LTD.": 5, "Hyundai Mobis Co., Ltd.": 1, "KABUSHIKI KAISHA TOYOTA JIDOSHOKKI": 1,
+             "Solvay Specialty Polymers Italy S.p.A.": 1, "FERRARI S.P.A.": 2, "Kiadis Pharma Ltd": 1}
+    assert companies.assign(names) == {
+        "LG ENERGY SOLUTION, LTD.": "LG Energy Solution", "LG Energy Solution Ltd": "LG Energy Solution",
+        "LG CHEM, LTD.": "LG Chem", "CONTEMPORARY AMPEREX TECHNOLOGY (HONK KONG) LIMITED": "CATL",
+        "Contemporary Amperex Technology Co., Limited": "CATL",
+        "HYUNDAI MOBIS CO., LTD.": "Hyundai Mobis", "Hyundai Mobis Co., Ltd.": "Hyundai Mobis",
+        "KABUSHIKI KAISHA TOYOTA JIDOSHOKKI": "Toyota Industries",
+        "Solvay Specialty Polymers Italy S.p.A.": "Syensqo (formerly Solvay Specialty Polymers)",
+        "FERRARI S.P.A.": "Ferrari", "Kiadis Pharma Ltd": "Kiadis Pharma"}
+
+
+def test_people_are_told_apart_from_organisations():
+    assert not companies.is_organisation("Zhi Feng Luo")
+    assert companies.is_organisation("Kyma Batteries, Inc.") and companies.is_organisation("Tsinghua University")
+
+
+def test_topic_ranges_follow_cpc_order():
+    cooling = topics.matcher(["H01M10/60-10/667"])
+    assert [cooling(c) for c in ("H01M10/60", "H01M10/613", "H01M10/6569", "H01M10/667", "H01M10/0525", "H01M10/68", "H01M50/613")] \
+        == [True, True, True, True, False, False, False]
+    assert topics.matcher(["H01M8"])("H01M8/1004") and not topics.matcher(["H01M4/386"])("H01M4/38")
+    assert topics.matcher(["H01M10/054"])("H01M10/054") and not topics.matcher(["H01M10/054"])("H01M10/052")
+
+
+def test_owners_and_topics_in_the_database(conn, tmp_path):
+    fuel = patent("12000002", subclass="M").replace("<main-group>10<", "<main-group>8<")
+    db.save_week(conn, FILE, FIELDS, *read(tmp_path, patent(), fuel))
+    config = {"batteries": {"cpc": ["H01M"], "outside": {"cpc": ["H01M8"]}, "topics": {"Lithium": ["H01M10/052"]}}}
+    for _ in range(2):
+        companies.rebuild(conn)
+        topics.rebuild(conn, config)
+        # The assignee is the owner; the applicant only counts when there is no assignee.
+        assert conn.execute("select distinct company from document_companies").fetchall() == [("Cell",)]
+        assert conn.execute("select document_id, core from document_fields order by 1").fetchall() == \
+            [("US12000001B2", True), ("US12000002B2", False)]
+        assert conn.execute("select document_id from document_topics").fetchall() == [("US12000001B2",)]

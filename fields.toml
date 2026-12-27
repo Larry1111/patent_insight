@@ -3,3 +3,31 @@
 [batteries]
 name = "Batteries"
 cpc = ["H01M"]
+# H01M also covers fuel cells. A patent whose H01M codes are all in these groups isn't about batteries.
+outside = { name = "Fuel cells", cpc = ["H01M8", "H01M2008", "H01M2250"] }
+
+# Topics come from the patent office's codes, not from AI. One patent can be in several.
+# "10/60-10/667" covers every code from the first to the last, and everything below the last.
+[batteries.topics]
+"Cathodes" = ["H01M2004/028", "H01M4/50-4/525", "H01M4/5825"]
+"Anodes" = ["H01M2004/027", "H01M4/133", "H01M4/134", "H01M4/1393", "H01M4/1395", "H01M4/381-4/387", "H01M4/583-4/587"]
+"Phosphate cathodes, such as LFP" = ["H01M4/5825"]
+"Silicon anodes" = ["H01M4/386"]
+"Lithium metal anodes" = ["H01M4/382"]
+"Sodium-ion batteries" = ["H01M10/054"]
+"Solid and gel electrolytes" = ["H01M10/0562", "H01M10/0565", "H01M2300/0065-2300/0094"]
+"Liquid electrolytes" = ["H01M10/0566-10/0569"]
+"Separators" = ["H01M50/40-50/497"]
+"Electrode making" = ["H01M4/04-4/0497", "H01M4/139-4/1399"]
+"Cell cases and lids" = ["H01M50/10-50/198"]
+"Terminals and connections" = ["H01M50/50-50/598"]
+"Gas venting" = ["H01M50/30-50/394"]
+"Packs and housings" = ["H01M50/20-50/298"]
+"Heating and cooling" = ["H01M10/60-10/667"]
+"Monitoring and charging" = ["H01M10/42-10/48", "H01M2010/42"]
+"Recycling" = ["H01M10/54", "H01M6/52"]
+
+[batteries.uses]
+"Vehicles" = ["H01M2220/20"]
+"Portable devices" = ["H01M2220/30"]
+"Stationary storage" = ["H01M2220/10"]

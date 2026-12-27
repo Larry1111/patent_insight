@@ -33,6 +33,8 @@ create table if not exists document_fields (
     field       text not null,
     primary key (field, document_id)
 );
+-- false for patents on the edge of the field, such as fuel cells within batteries
+alter table document_fields add column if not exists core boolean not null default true;
 create index if not exists document_fields_document on document_fields (document_id);
 
 create table if not exists claims (
@@ -53,7 +55,35 @@ create table if not exists parties (           -- names exactly as printed, not 
 );
 create index if not exists parties_name on parties (name);
 
-create or replace view weekly_volume as
-select f.field, d.doc_type, d.published_on as week, count(*) as documents
-from documents d join document_fields f on f.document_id = d.id
-group by 1, 2, 3;
+-- The tables below are worked out from the ones above after every update.
+
+create table if not exists company_names (     -- printed name -> company
+    name    text primary key,
+    company text not null,
+    organisation boolean not null              -- false when it looks like a person's name
+);
+
+create table if not exists document_companies ( -- who owns each patent; joint owners each get a row
+    document_id text not null references documents on delete cascade,
+    company     text not null,
+    primary key (company, document_id)
+);
+create index if not exists document_companies_document on document_companies (document_id);
+
+create table if not exists topics (
+    field    text not null,
+    name     text not null,
+    kind     text not null check (kind in ('topic', 'use')),
+    position int  not null,
+    primary key (field, name)
+);
+
+create table if not exists document_topics (
+    field       text not null,
+    topic       text not null,
+    document_id text not null references documents on delete cascade,
+    primary key (field, topic, document_id)
+);
+create index if not exists document_topics_document on document_topics (document_id);
+
+drop view if exists weekly_volume;

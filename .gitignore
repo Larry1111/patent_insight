@@ -3,3 +3,8 @@ __pycache__/
 .pytest_cache/
 .env
 /downloads/
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+/web/snapshot/

@@ -2,7 +2,7 @@
 
 Shows where invention in a technical field is heading. The first field is batteries. See [PLAN.md](PLAN.md) for the design and progress.
 
-So far this repository has the data loader. The dashboard and MCP server come next.
+So far this repository has the data loader and the dashboard's overview page. Claim insights and the MCP server come next.
 
 ## Load the data
 
@@ -30,6 +30,26 @@ The first run loads five years, about 520 weekly files. After that, the same com
 python -m loader status
 ```
 
+## Open the dashboard
+
+You need Node 22 or newer and a loaded database.
+
+```bash
+cd web && npm install
+```
+
+```bash
+npm run dev
+```
+
+Then open http://localhost:3000. It reads `DATABASE_URL`, the same as the loader.
+
+To save the page as one HTML file that works without the database:
+
+```bash
+npm run snapshot -- snapshot/index.html
+```
+
 ## How it works
 
 - Every Tuesday (grants) and Thursday (applications) the USPTO publishes one file with every US patent of the week. The loader keeps the patents in our fields and deletes the file.
@@ -38,15 +58,19 @@ python -m loader status
 - If the USPTO download limit is reached, the run stops. Run it again later to continue.
 - The command exits with an error if a week failed or no new file has appeared for 10 days, so a scheduler can alert you.
 
-Fields are defined in [fields.toml](fields.toml). Adding one makes the next update download every week again.
+- Fields and their topics are defined in [fields.toml](fields.toml). Adding a field makes the next update download every week again. Changing topics only needs `python -m loader refresh`.
+- [loader/companies.toml](loader/companies.toml) lists names that belong to one company but differ by more than spelling. Run `python -m loader refresh` after editing it.
+- The queries behind the page are in [web/lib/overview.ts](web/lib/overview.ts). The MCP server will use the same ones.
 
 | Table | Holds |
 |---|---|
 | `documents` | One row per publication, with dates, title, abstract, background and CPC codes |
 | `claims` | Every claim, marked independent or not |
-| `parties` | Assignees and applicants as printed. Names are not merged yet. |
+| `parties` | Assignees and applicants as printed |
 | `document_fields` | Which fields a patent belongs to |
 | `source_files` | Which weekly files are loaded |
+| `company_names`, `document_companies` | Which company each printed name belongs to, and who owns each patent |
+| `topics`, `document_topics` | Topics from CPC codes, and the patents in them |
 
 An application and its later grant are two rows with the same `application_number`.
 
@@ -57,3 +81,7 @@ TEST_DATABASE_URL=postgresql://user:password@localhost/patents_test pytest
 ```
 
 The test database is wiped on every run. Without `TEST_DATABASE_URL`, the database tests are skipped.
+
+```bash
+cd web && npm test && npm run check
+```

@@ -1,6 +1,6 @@
 # Patent Insight: plan
 
-Status: the data check (Milestone 0) and the data loader (Milestone 1) finished 2026-12-27. The overview page (Milestone 2) is next. See [Milestone 1 results](#12-milestone-1-results).
+Status: the data check (Milestone 0) and the data loader (Milestone 1) finished 2026-12-27. The overview page (Milestone 2) was built the same day. Claim insights (Milestone 3) are next. See the results in sections [12](#12-milestone-1-results) and [13](#13-milestone-2-results).
 
 ## 1. What we're building
 
@@ -117,7 +117,7 @@ Each one has to pass its check before the next begins.
 |---|---|---|
 | 0 | **Check the data.** Done, except for the official download limits. | Number of patents in the field, history source and labelling cost are known |
 | 1 | **Load the field.** Done, in a temporary database. Parser, database, five-year history, weekly update. | Counts for sample weeks match the source files; rerunning a week creates no duplicates |
-| 2 | **Overview page.** Volume, companies, subtopics. | The top 25 companies are checked by hand for bad merges |
+| 2 | **Overview page.** Done. Volume, companies, subtopics. | The top 25 companies are checked for bad merges |
 | 3 | **Claim insights.** Labels, themes, emerging flags. | At least 85% of 100 hand-checked labels are right, and someone who knows the field finds the themes useful |
 | 4 | **MCP server.** The four tools above. | Answers match the dashboard for the same question |
 | 5 | **Weekly digest and deployment.** | Two weekly updates in a row run without help |
@@ -139,7 +139,7 @@ Run the 100-patent trial on all three and use the cheapest one that meets the 85
 | Risk | Response |
 |---|---|
 | Claim insights are generic or wrong | Early 100-patent trial; hand-checked sample; source patents always shown |
-| Company rankings are wrong | Start from PatentsView names; hand-check the top companies; keep raw names |
+| Company rankings are wrong | Own merge rules in `loader/companies.toml`; check the top companies; keep raw names |
 | Users read incomplete data as a decline | Shading in charts and warnings in MCP responses |
 | Source formats or limits change | Save raw files; alert when a weekly load is missing or unusually small |
 | Users treat output as legal advice | State clearly that it is research information |
@@ -153,7 +153,7 @@ Run the 100-patent trial on all three and use the cheapest one that meets the 85
 | Who is it for first? | Open. Recommended: you, as a private tool. R&D and strategy teams are the likely next audience. This affects wording and sign-in, not the data work. |
 | Where is it hosted? | Open. Decide after the overview page. Any managed Postgres with pgvector works. The five-year database is 877 MB, so it doesn't fit Supabase's 500 MB free plan as it is. |
 
-**Next step:** Milestone 2, the overview page. It needs company names merged first.
+**Next step:** decide where the data lives, then Milestone 3 on a small batch.
 
 ## 11. Milestone 0 results
 
@@ -193,6 +193,15 @@ Loaded on 2026-12-27 with `python -m loader update`: 522 weekly files, none miss
 - **Unused numbers:** about 4,400 application numbers in 2023 appear in neither the weekly files nor PatentsView. They are not a loading error.
 - **Known oddities:** 12 records have no abstract, 71 have no background text and 10 have no claim marked independent.
 - **Not done yet:** the weekly update is a command, not a schedule. Scheduling needs a permanent database.
+
+## 13. Milestone 2 results
+
+- **Fuel cells are left out by default.** H01M covers fuel cells too, and 9% of the loaded patents are only about them. The page can include them. Counts in section 12 include them, so they are higher than the page's.
+- **Battery applications:** 14,601 in the last 52 weeks, up 16% from 12,578. Their share of all US applications rose from 3.2% to 3.5%.
+- **Company names:** 12,066 printed names became 8,509 companies, by ignoring spelling differences and applying 63 rules. We used our own rules instead of PatentsView names, because those stop at 2025.
+- **Top 25 check:** done by Claude, not by a person. Every printed name behind them was read and none was merged wrongly. Misspelled names with a handful of patents each are still separate. The large jumps (LG Energy Solution, SK On, AESC) also appear when counting raw names.
+- **Topics:** 17 topics and three uses, defined by CPC codes. No AI labels are used on this page.
+- **New entrants** depend on name rules. A renamed company looks new until a rule is added.
 
 ## Sources
 

@@ -3,6 +3,7 @@
     python -m loader update             load every new or reissued week (default: the last 5 years)
     python -m loader update --since 2026-12-01
     python -m loader status             show what is loaded
+    python -m loader refresh            redo company names and topics after editing their rules
 
 Needs DATABASE_URL, and USPTO_API_KEY for update.
 """
@@ -16,13 +17,17 @@ from pathlib import Path
 
 import psycopg
 
-from . import db, parse, uspto
+from . import companies, db, parse, topics, uspto
 
 ROOT = Path(__file__).parent.parent
 
 
+def read_config():
+    return tomllib.loads((ROOT / "fields.toml").read_text())
+
+
 def read_fields():
-    return {slug: f["cpc"] for slug, f in tomllib.loads((ROOT / "fields.toml").read_text()).items()}
+    return {slug: f["cpc"] for slug, f in read_config().items()}
 
 
 def fetch_and_read(file, folder, fields):
@@ -71,6 +76,8 @@ def update(conn, args):
                 if not args.keep_files:
                     path.unlink()
 
+    if done:
+        refresh(conn)
     if limited:
         print(f"Stopped early. {limited} Run update again later: loaded weeks are skipped.")
     if failed:
@@ -81,6 +88,14 @@ def update(conn, args):
             print(f"WARNING: no new {doc_type} file from the USPTO since {latest}")
             failed.append(doc_type)
     return 1 if failed or limited else 0
+
+
+def refresh(conn, args=None):
+    printed, merged = companies.rebuild(conn)
+    topics.rebuild(conn, read_config())
+    conn.execute("analyze")
+    print(f"{printed:,} printed names belong to {merged:,} companies")
+    return 0
 
 
 def status(conn, args):
@@ -104,13 +119,14 @@ def main():
     up.add_argument("--folder", default=ROOT / "downloads", type=Path)
     up.add_argument("--keep-files", action="store_true", help="keep the weekly files (about 83 GB for 5 years)")
     commands.add_parser("status")
+    commands.add_parser("refresh")
     args = parser.parse_args()
     for name in ["DATABASE_URL"] + ["USPTO_API_KEY"] * (args.command == "update"):
         if not os.environ.get(name):
             sys.exit(f"{name} is not set. See README.md.")
     with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conn:
         db.create_tables(conn)
-        sys.exit({"update": update, "status": status}[args.command](conn, args))
+        sys.exit({"update": update, "status": status, "refresh": refresh}[args.command](conn, args))
 
 
 if __name__ == "__main__":
