@@ -1,7 +1,12 @@
 # Builds the iPhone app, signs it and sends it to TestFlight. Runs only when started by hand.
 # Needs three Actions secrets made from one App Store Connect API key: ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY.
 name: Send to TestFlight
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: Kind of Mac, if the usual one is busy
+        default: macos-latest
 permissions:
   contents: read
 concurrency: testflight
@@ -23,7 +28,7 @@ jobs:
   upload:
     needs: account
     if: needs.account.outputs.ready == 'true'
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 45
     defaults:
       run:

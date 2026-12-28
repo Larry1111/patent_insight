@@ -4,14 +4,18 @@ on:
   push:
     paths: ["app/**", ".github/workflows/app.yml"]
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Kind of Mac, if the usual one is busy
+        default: macos-latest
 permissions:
   contents: read
 concurrency:
-  group: app-${{ github.ref }}
+  group: app-${{ github.ref }}-${{ inputs.mac || 'macos-latest' }}
   cancel-in-progress: true
 jobs:
   iphone:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac || 'macos-latest' }}
     timeout-minutes: 45
     defaults:
       run:
