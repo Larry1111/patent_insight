@@ -43,7 +43,13 @@ Then open `web/dist/index.html`. It is one file and needs no server.
 | `compare_companies` | How do up to five companies compare? |
 | `newest_patents` | What came out in the newest week? |
 
-It has no sign-in: it only repeats public patent data that is already in this repository.
+To use it, add this address as a custom connector in Claude:
+
+```text
+https://battery-patents.patent-insight.workers.dev/mcp
+```
+
+It has no sign-in: it only repeats public patent data that is already in this repository. New data needs no redeploy. After changing `worker.js`, run `npx wrangler deploy` in `mcp/`.
 
 ## How it works
 

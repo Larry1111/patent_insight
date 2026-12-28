@@ -38,7 +38,7 @@ USPTO weekly files --> loader (Python) --> small files in data/ --> overview.jso
 | Five years of data | Done: 522 weekly files, none missing |
 | Overview page | Done, with leaders and newest patents for each topic |
 | Weekly update | A Claude scheduled task runs it every Friday, saves the data here and refreshes the page |
-| MCP server | Built and tested. Waiting for a public address on Cloudflare. |
+| MCP server | Online on Cloudflare's free plan: `https://battery-patents.patent-insight.workers.dev/mcp` |
 | More fields | Later |
 
 ## 5. Decisions
