@@ -1,0 +1,12 @@
+{
+  "name": "patent-insight-mcp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "miniflare": "^4.20260730.0"
+  }
+}

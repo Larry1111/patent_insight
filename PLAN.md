@@ -15,7 +15,7 @@ A page that shows the overall trend in a technical field: how much is being file
 ```text
 USPTO weekly files --> loader (Python) --> small files in data/ --> overview.json --> one web page
                                                                           |
-                                                                          +--> MCP server (later)
+                                                                          +--> MCP server
 ```
 
 - **No database, server or AI.** The numbers are plain counts, so running it costs nothing.
@@ -38,7 +38,7 @@ USPTO weekly files --> loader (Python) --> small files in data/ --> overview.jso
 | Five years of data | Done: 522 weekly files, none missing |
 | Overview page | Done, with leaders and newest patents for each topic |
 | Weekly update | A Claude scheduled task runs it every Friday, saves the data here and refreshes the page |
-| MCP server | Next: ask about the same trends from Claude |
+| MCP server | Built and tested. Waiting for a public address on Cloudflare. |
 | More fields | Later |
 
 ## 5. Decisions

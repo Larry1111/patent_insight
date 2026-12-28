@@ -236,3 +236,7 @@ def test_overview_counts(store):
     assert [(p["id"], p["core"], p["topics"]) for p in result["recent"]] == \
         [("US0B2", True, ["Lithium"]), ("US500B2", True, ["Lithium"]), ("US501B2", False, [])]
     assert result["filings"] == [{"month": "2026-01", "core": 105, "all": 106}]
+    compared = overview.build_companies(store, "batteries", SETTINGS)
+    assert [c["name"] for c in compared["companies"]] == ["Cell"]  # Volt has too few
+    assert compared["companies"][0]["grant"] == {"years": [52, 53], "topics": {"Lithium": [53, 52]}}
+    assert compared["year_ends"]["grant"] == ["2025-06-17", "2026-06-16"]

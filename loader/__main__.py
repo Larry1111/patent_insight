@@ -88,10 +88,11 @@ def update(store, args):
 
 def write_overviews(store, args=None):
     for slug, settings in read_config().items():
-        result = overview.build(store, slug, settings)
-        path = store.folder / f"{slug}-overview.json"
-        path.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-        print(f"Wrote {path.name}, up to {max(result['latest'].values())}")
+        for name, result in (("overview", overview.build(store, slug, settings)),
+                             ("companies", overview.build_companies(store, slug, settings))):
+            text = json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n"
+            (store.folder / f"{slug}-{name}.json").write_text(text, encoding="utf-8")
+        print(f"Wrote the {slug} numbers, up to {store.weeks()[-1]['week']}")
     return 0
 
 

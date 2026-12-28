@@ -13,6 +13,8 @@ YEAR = timedelta(weeks=52)
 # A company is new when its first patent in the field is at most this old and it has at least this many.
 ENTRANT_AGE = timedelta(weeks=78)
 ENTRANT_PATENTS = 8
+# Companies need this many patents in the field to be listed for comparison.
+COMPARED_PATENTS = 10
 
 
 def read_patents(store, slug, settings):
@@ -116,4 +118,36 @@ def build(store, slug, settings):
         "recent": [{"id": p["id"], "type": p["type"], "title": titles.get(p["id"], ""), "published": str(p["week"]),
                     "core": p["core"], "companies": p["companies"], "topics": [t for t in p["topics"] if kinds[t] == "topic"]}
                    for p in sorted(patents, key=lambda p: (-p["week"].toordinal(), p["id"])) if p["week"] == latest[p["type"]]],
+    }
+
+
+def build_companies(store, slug, settings):
+    """Yearly counts and topics for every company of some size, for comparing any of them. Leaves out fuel cells."""
+    weeks = [w for w in store.weeks() if slug in w["fields"]]
+    order = {t: sorted((w["week"] for w in weeks if w["type"] == t), reverse=True) for t in TYPES}
+    year_of = {(t, week): i // 52 for t in TYPES for i, week in enumerate(order[t])}
+    full_years = min(map(len, order.values())) // 52
+    patents, kinds, _ = read_patents(store, slug, settings)
+    total, yearly, topics = Counter(), Counter(), Counter()
+    for p in patents:
+        if p["core"]:
+            year = year_of[p["type"], p["week"]]
+            for c in p["companies"]:
+                total[c] += 1
+                yearly[c, p["type"], year] += 1
+                for t in p["topics"] if year < 2 else ():
+                    topics[c, p["type"], t, year] += 1
+    # Printed names from companies.toml, so that "Contemporary Amperex" finds CATL.
+    also = defaultdict(set)
+    for printed, company in companies.read_rules()[0].items():
+        if printed != companies.key(company):
+            also[company].add(printed)
+    listed = sorted((c for c, n in total.items() if n >= COMPARED_PATENTS), key=lambda c: (-total[c], c.casefold()))
+    return {
+        "year_ends": {t: [str(order[t][52 * y]) for y in reversed(range(full_years))] for t in TYPES},
+        "companies": [{"name": c, "also": sorted(also[c])} | {
+            t: {"years": [yearly[c, t, y] for y in reversed(range(full_years))],
+                # topic: [last 52 weeks, the 52 weeks before]
+                "topics": {k: [topics[c, t, k, 0], topics[c, t, k, 1]] for k in kinds if topics[c, t, k, 0] + topics[c, t, k, 1]}}
+            for t in TYPES} for c in listed],
     }

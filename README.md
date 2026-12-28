@@ -32,6 +32,19 @@ cd web && npm install && npm run build
 
 Then open `web/dist/index.html`. It is one file and needs no server.
 
+## Ask Claude about it
+
+[mcp/worker.js](mcp/worker.js) is a small read-only MCP server for Cloudflare Workers. It answers from the JSON files in `data/` on GitHub, so it is up to date as soon as new data is pushed.
+
+| Tool | Answers |
+|---|---|
+| `battery_trends` | What's growing overall, and who leads? |
+| `topic_detail` | What's happening in one topic? |
+| `compare_companies` | How do up to five companies compare? |
+| `newest_patents` | What came out in the newest week? |
+
+It has no sign-in: it only repeats public patent data that is already in this repository.
+
 ## How it works
 
 - Every Tuesday (grants) and Thursday (applications) the USPTO publishes one file with every US patent of the week. When it reissues a week, the loader replaces that week.
@@ -45,6 +58,7 @@ Then open `web/dist/index.html`. It is one file and needs no server.
 | `data/weeks.csv` | Which weeks are loaded, and how many US patents each had in total |
 | `data/titles.csv` | Titles for the newest week only |
 | `data/batteries-overview.json` | Every number on the page, worked out by [loader/overview.py](loader/overview.py) |
+| `data/batteries-companies.json` | Yearly counts and topics for every company with at least 10 patents, for comparisons |
 | [fields.toml](fields.toml) | The field and its topics, as patent office codes |
 | [loader/companies.toml](loader/companies.toml) | Names that belong to one company but differ by more than spelling |
 
@@ -64,4 +78,8 @@ pip install pytest && pytest
 
 ```bash
 cd web && npm test && npm run check
+```
+
+```bash
+cd mcp && npm install && npm test
 ```
