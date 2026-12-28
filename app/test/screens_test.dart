@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:battery_patents/data.dart';
 import 'package:battery_patents/main.dart';
+import 'package:battery_patents/screens.dart';
 import 'package:battery_patents/store.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -189,4 +190,30 @@ void main() {
     }
     handle.dispose();
   });
+
+  // The pictures for the App Store listing, in Apple's sizes for a 6.9-inch iPhone and a 13-inch iPad.
+  for (final (name, size, ratio) in [('iphone', const Size(440, 956), 3.0), ('ipad', const Size(1032, 1376), 2.0)]) {
+    testWidgets('store pictures: $name', skip: shots == null, (tester) async {
+      final store = await openStore(tester);
+      await show(tester, store, size: size, ratio: ratio);
+      await tester.ensureVisible(find.text('Touch the chart to read any week.'));
+      await tester.pumpAndSettle();
+      await shoot(tester, 'store-$name-1');
+      await tab(tester, 'Topics');
+      await shoot(tester, 'store-$name-2');
+      await tab(tester, 'Companies');
+      await shoot(tester, 'store-$name-3');
+      await tab(tester, 'Newest');
+      await shoot(tester, 'store-$name-5');
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => CompanyPage(store: store, names: const ['Samsung SDI', 'CATL']),
+            ),
+          );
+      await tester.pumpAndSettle();
+      await shoot(tester, 'store-$name-4');
+    });
+  }
 }
