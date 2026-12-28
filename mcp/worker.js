@@ -28,7 +28,7 @@ async function load(name) {
   const known = cache.get(name);
   if (known && Date.now() - known.at < FRESH_MS) return known.data;
   try {
-    const reply = await fetch(`${DATA}${name}.json`, { cf: { cacheTtl: 3600, cacheEverything: true }, signal: AbortSignal.timeout(10_000) });
+    const reply = await fetch(`${DATA}${name}.json`, { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 3600, "300-599": 0 } }, signal: AbortSignal.timeout(10_000) });
     if (!reply.ok) throw new Error(`HTTP ${reply.status}`);
     const data = await reply.json();
     cache.set(name, { data, at: Date.now() });
@@ -152,7 +152,7 @@ async function site(request, name) {
   if (!SITE.has(name)) return new Response("Not found\n", { status: 404 });
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   let reply;
-  try { reply = await fetch(`${REPO}site/${name}`, { cf: { cacheTtl: 600, cacheEverything: true }, signal: AbortSignal.timeout(10_000) }); } catch (error) { reply = { status: String(error) }; }
+  try { reply = await fetch(`${REPO}site/${name}`, { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 600, "300-599": 0 } }, signal: AbortSignal.timeout(10_000) }); } catch (error) { reply = { status: String(error) }; }
   if (!reply.ok) {
     console.error(JSON.stringify({ message: "could not load page file", name, status: reply.status }));
     return new Response("The page can't be reached right now. Try again in a few minutes.\n", { status: 502, headers: { "Cache-Control": "no-store" } });
