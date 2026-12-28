@@ -86,21 +86,3 @@ def assign(names, rules=None):
             company = tidy(max(mixed or variants, key=lambda n: (variants[n], n)))
         result.update(dict.fromkeys(variants, company))
     return result
-
-
-def rebuild(conn):
-    """Recompute owners for every patent. Assignees count; without one, applicants do."""
-    names = dict(conn.execute("select name, count(*) from parties group by 1"))
-    companies = assign(names)
-    with conn.transaction(), conn.cursor() as cur:
-        cur.execute("truncate document_companies, company_names")
-        with cur.copy("copy company_names (name, company, organisation) from stdin") as copy:
-            for name, company in companies.items():
-                copy.write_row((name, company, is_organisation(name)))
-        cur.execute("""
-            insert into document_companies (document_id, company)
-            select distinct p.document_id, c.company
-            from parties p join company_names c using (name)
-            where p.role = 'assignee' or not exists (
-                select 1 from parties a where a.document_id = p.document_id and a.role = 'assignee')""")
-    return len(names), len(set(companies.values()))

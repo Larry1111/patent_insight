@@ -1,19 +1,18 @@
-"""Run with: pytest. Database tests need TEST_DATABASE_URL, an empty database they may wipe."""
-import os
+"""Run with: pytest"""
 import zipfile
-from datetime import date
+from datetime import date, timedelta
 
-import psycopg
 import pytest
 
 from loader import __main__ as cli
-from loader import companies, db, parse, topics, uspto
+from loader import companies, overview, parse, topics, uspto
+from loader.store import Store
 
 FIELDS = {"batteries": ["H01M"]}
 
 
-def patent(number="12000001", kind="B2", cls="01", subclass="M", application="17000001", claims=None, root="us-patent-grant"):
-    claims = claims or '<claim num="1"><claim-text>1. A battery.</claim-text></claim>'
+def patent(number="12000001", kind="B2", cls="01", subclass="M", application="17000001"):
+    root = "us-patent-grant"
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE {root} SYSTEM "x.dtd" [ ]>
 <{root}><us-bibliographic-data-grant>
@@ -24,9 +23,7 @@ def patent(number="12000001", kind="B2", cls="01", subclass="M", application="17
 <us-parties><us-applicants><us-applicant><addressbook><last-name>Li</last-name><first-name>Ann</first-name><address><country>US</country></address></addressbook></us-applicant></us-applicants></us-parties>
 <assignees><assignee><addressbook><orgname>Cell  Co.</orgname><address><country>KR</country></address></addressbook></assignee></assignees>
 </us-bibliographic-data-grant>
-<abstract><p>An  abstract.</p></abstract>
-<description><heading>CROSS-REFERENCE TO RELATED APPLICATIONS</heading><p>Claims priority.</p><heading>BACKGROUND</heading><p>Cells overheat.</p><heading>SUMMARY</heading><p>We fixed it.</p></description>
-<claims>{claims}</claims></{root}>
+<description><p>Long text we don't keep.</p></description></{root}>
 """
 
 
@@ -53,25 +50,16 @@ def test_documents_joined_on_one_line(tmp_path):
     assert (total, [d["id"] for d in docs]) == (2, ["US12000001B2", "US12000002B2"])
 
 
-def test_reads_the_fields(tmp_path):
-    doc = read(tmp_path, patent("09000001"))[1][0]
-    assert doc["id"] == "US9000001B2"
-    assert (doc["filed_on"], doc["published_on"]) == (date(2023, 1, 2), date(2026, 6, 16))
-    assert (doc["abstract"], doc["cpc"]) == ("An abstract.", ["H01M10/0525"])
-    assert doc["parties"] == [("assignee", "Cell Co.", "KR"), ("applicant", "Ann Li", "US")]
+def test_reads_only_the_facts_we_need(tmp_path):
+    assert read(tmp_path, patent("09000001"))[1] == [{
+        "id": "US9000001B2", "application": "17000001", "filed": "2023-01", "published": date(2026, 6, 16),
+        "title": "Cell", "owners": ["Cell Co."], "codes": ["H01M10/0525"]}]
 
 
-def test_only_independent_claims_are_kept(tmp_path):
-    xml = "".join(f"<claim><claim-text>{t}</claim-text></claim>" for t in (
-        "1. A battery.", "2. The battery of <claim-ref>claim 1</claim-ref>.",
-        "3. The battery according to claim 1.", "4. (canceled)", "5-9. (Cancelled)", "10. A pack that can cancel noise."))
-    doc = read(tmp_path, patent(claims=xml))[1][0]
-    assert doc["claims"] == [(1, "1. A battery."), (4, "10. A pack that can cancel noise.")]
-
-
-def test_first_claim_is_kept_when_all_refer_to_others(tmp_path):
-    xml = "<claim><claim-text>1. The battery of claim 1.</claim-text></claim><claim><claim-text>2. That of claim 1.</claim-text></claim>"
-    assert read(tmp_path, patent(claims=xml))[1][0]["claims"] == [(1, "1. The battery of claim 1.")]
+def test_applicants_own_a_patent_without_an_assignee(tmp_path):
+    xml = patent()
+    start, end = xml.index("<assignees>"), xml.index("</assignees>") + len("</assignees>")
+    assert read(tmp_path, xml[:start] + xml[end:])[1][0]["owners"] == ["Ann Li"]
 
 
 def entry(name):
@@ -113,79 +101,84 @@ def test_download_keeps_our_key_off_the_other_host(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def conn():
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("TEST_DATABASE_URL is not set")
-    with psycopg.connect(url, autocommit=True) as c:
-        c.execute("drop schema public cascade; create schema public")
-        db.create_tables(c)
-        yield c
-
-
-def counts(conn):
-    return [conn.execute(f"select count(*) from {t}").fetchone()[0]
-            for t in ("documents", "document_fields", "claims", "parties", "source_files")]
+def store(tmp_path):
+    return Store(tmp_path / "data")
 
 
 FILE = uspto.WeeklyFile("ipg260616.zip", "grant", date(2026, 6, 16), 0, "u", 1)
 
 
-def test_loading_a_week_twice_changes_nothing(conn, tmp_path):
-    total, docs = read(tmp_path, patent(), patent("12000002"))
+def save(store, tmp_path, *patents, file=FILE):
+    store.save_week(file, FIELDS, *read(tmp_path, *patents))
+
+
+def ids(store):
+    return [p["id"] for p in store.patents(FILE.week, "grant")]
+
+
+def test_loading_a_week_twice_changes_nothing(store, tmp_path):
     for _ in range(2):
-        db.save_week(conn, FILE, FIELDS, total, docs)
-        assert counts(conn) == [2, 2, 2, 4, 1]
+        save(store, tmp_path, patent("12000002"), patent())
+        assert ids(store) == ["US12000001B2", "US12000002B2"]
+        assert [(w["file"], w["us_total"], w["ours"]) for w in store.weeks()] == [("ipg260616.zip", 2, 2)]
 
 
-def test_reissued_week_replaces_the_old_one(conn, tmp_path):
-    db.save_week(conn, FILE, FIELDS, *read(tmp_path, patent(), patent("12000002")))
+def test_reissued_week_replaces_the_old_one(store, tmp_path):
+    save(store, tmp_path, patent(), patent("12000002"))
     newer = FILE._replace(name="ipg260616_r1.zip", revision=1)
-    assert db.files_to_load(conn, [FILE], FIELDS) == []
-    assert db.files_to_load(conn, [newer], FIELDS) == [newer]
-    db.save_week(conn, newer, FIELDS, *read(tmp_path, patent()))
-    assert counts(conn) == [1, 1, 1, 2, 1]
-    assert db.files_to_load(conn, [newer], FIELDS) == []
+    assert store.to_load([FILE], FIELDS) == []
+    assert store.to_load([newer], FIELDS) == [newer]
+    save(store, tmp_path, patent(), file=newer)
+    assert ids(store) == ["US12000001B2"] and list(store.titles()) == ["US12000001B2"]
+    assert store.to_load([newer], FIELDS) == []
 
 
-def test_new_field_makes_old_weeks_load_again(conn, tmp_path):
-    db.save_week(conn, FILE, FIELDS, *read(tmp_path, patent()))
-    assert db.files_to_load(conn, [FILE], FIELDS | {"chips": ["H01L"]}) == [FILE]
+def test_new_field_makes_old_weeks_load_again(store, tmp_path):
+    save(store, tmp_path, patent())
+    assert store.to_load([FILE], FIELDS | {"chips": ["H01L"]}) == [FILE]
 
 
-def run_update(conn, tmp_path, monkeypatch, files, fetch, since=date(2026, 1, 1), **options):
+def test_titles_are_kept_for_the_newest_week_of_each_type_only(store, tmp_path):
+    save(store, tmp_path, patent("20260000001", "A1"), file=FILE._replace(doc_type="application"))
+    save(store, tmp_path, patent())
+    save(store, tmp_path, patent("12000009"), file=FILE._replace(week=date(2026, 6, 23)))
+    save(store, tmp_path, patent("12000005"), file=FILE._replace(week=date(2026, 6, 9)))  # an older week filled in later
+    assert store.titles() == {"US20260000001A1": "Cell", "US12000009B2": "Cell"}
+
+
+def run_update(store, tmp_path, monkeypatch, files, fetch):
     """The real update, with the worker processes swapped for threads so they can be faked."""
     from concurrent.futures import ThreadPoolExecutor
     monkeypatch.setattr(cli, "ProcessPoolExecutor", ThreadPoolExecutor)
+    monkeypatch.setattr(cli, "write_overviews", lambda store: None)
     monkeypatch.setattr(cli.uspto, "list_files", lambda t, since: [f for f in files if f.doc_type == t])
     monkeypatch.setattr(cli, "fetch_and_read", fetch)
-    args = type("A", (), dict(since=since, workers=1, folder=tmp_path, keep_files=False,
-                             drop_older=False, max_mb=None) | options)
-    return cli.update(conn, args)
+    return cli.update(store, type("A", (), dict(since=date(2026, 1, 1), workers=1, folder=tmp_path, keep_files=False)))
 
 
-def test_bad_week_is_reported_and_good_data_kept(conn, tmp_path, monkeypatch, capsys):
-    total, docs = read(tmp_path, patent())
-    db.save_week(conn, FILE, FIELDS, 8000, docs)
+def test_bad_weeks_are_reported_and_good_data_kept(store, tmp_path, monkeypatch, capsys):
+    store.save_week(FILE, FIELDS, 8000, read(tmp_path, patent())[1])
     small = FILE._replace(name="ipg260616_r1.zip", revision=1)
     good = FILE._replace(name="ipg260623.zip", week=date(2026, 6, 23))
+    wrong = FILE._replace(name="ipg260630.zip", week=date(2026, 6, 30))
     def fetch(file, folder, fields):
         path = tmp_path / file.name
         path.write_bytes(b"")
-        return (path, 12, []) if file == small else (path, 8000, [])
-    assert run_update(conn, tmp_path, monkeypatch, [small, good], fetch) == 1
-    assert "FAILED ipg260616_r1.zip" in capsys.readouterr().out
-    assert counts(conn)[0] == 1 and conn.execute("select count(*) from source_files").fetchone()[0] == 2
+        return (path, 12, []) if file == small else (path, 8000, read(tmp_path, patent())[1] if file == wrong else [])
+    assert run_update(store, tmp_path, monkeypatch, [small, good, wrong], fetch) == 1
+    printed = capsys.readouterr().out
+    assert "FAILED ipg260616_r1.zip" in printed and "FAILED ipg260630.zip" in printed
+    assert ids(store) == ["US12000001B2"] and [w["file"] for w in store.weeks()] == [FILE.name, good.name]
     assert not (tmp_path / good.name).exists()
 
 
-def test_download_limit_stops_the_run(conn, tmp_path, monkeypatch, capsys):
+def test_download_limit_stops_the_run(store, tmp_path, monkeypatch, capsys):
     files = [FILE._replace(name=f"ipg2606{d:02}.zip", week=date(2026, 6, d)) for d in range(1, 9)]
     tried = []
     def fetch(file, folder, fields):
         tried.append(file)
         raise uspto.RateLimited("limit")
-    assert run_update(conn, tmp_path, monkeypatch, files, fetch) == 1
+    assert run_update(store, tmp_path, monkeypatch, files, fetch) == 1
     assert len(tried) < len(files) and "Stopped early" in capsys.readouterr().out
 
 
@@ -217,53 +210,29 @@ def test_topic_ranges_follow_cpc_order():
     assert topics.matcher(["H01M10/054"])("H01M10/054") and not topics.matcher(["H01M10/054"])("H01M10/052")
 
 
-def test_owners_and_topics_in_the_database(conn, tmp_path):
-    fuel = patent("12000002", subclass="M").replace("<main-group>10<", "<main-group>8<")
-    db.save_week(conn, FILE, FIELDS, *read(tmp_path, patent(), fuel))
-    config = {"batteries": {"cpc": ["H01M"], "outside": {"cpc": ["H01M8"]}, "topics": {"Lithium": ["H01M10/052"]}}}
-    for _ in range(2):
-        companies.rebuild(conn)
-        topics.rebuild(conn, config)
-        # The assignee is the owner; the applicant only counts when there is no assignee.
-        assert conn.execute("select distinct company from document_companies").fetchall() == [("Cell",)]
-        assert conn.execute("select document_id, core from document_fields order by 1").fetchall() == \
-            [("US12000001B2", True), ("US12000002B2", False)]
-        assert conn.execute("select document_id from document_topics").fetchall() == [("US12000001B2",)]
+SETTINGS = {"name": "Batteries", "cpc": ["H01M"], "outside": {"name": "Fuel cells", "cpc": ["H01M8"]},
+            "topics": {"Lithium": ["H01M10/052"]}, "uses": {"Vehicles": ["H01M2220/20"]}}
 
 
-def fetch_nothing(tmp_path):
-    def fetch(file, folder, fields):
-        path = tmp_path / file.name
-        path.write_bytes(b"")
-        return path, 8000, []
-    return fetch
-
-
-def test_full_database_stops_the_run(conn, tmp_path, monkeypatch, capsys):
-    assert run_update(conn, tmp_path, monkeypatch, [FILE], fetch_nothing(tmp_path), max_mb=1) == 1
-    assert "reached its limit of 1 MB" in capsys.readouterr().out
-    assert counts(conn)[4] == 0
-
-
-def test_older_weeks_are_dropped_only_when_asked(conn, tmp_path, monkeypatch):
-    db.save_week(conn, FILE, FIELDS, *read(tmp_path, patent()))
-    since = date(2026, 6, 17)
-    run_update(conn, tmp_path, monkeypatch, [], None, since=since)
-    assert counts(conn) == [1, 1, 1, 2, 1]
-    run_update(conn, tmp_path, monkeypatch, [], None, since=since, drop_older=True)
-    assert counts(conn) == [0, 0, 0, 0, 0]
-
-
-def test_tables_are_private(conn):
-    assert conn.execute("select count(*) filter (where not relrowsecurity), count(*) from pg_class "
-                        "where relkind = 'r' and relnamespace = 'public'::regnamespace").fetchone() == (0, 9)
-
-
-def test_lost_connection_stops_the_run(tmp_path, monkeypatch, conn):
-    lost = psycopg.connect(os.environ["TEST_DATABASE_URL"], autocommit=True)
-    def save(*args):
-        lost.close()
-        raise psycopg.OperationalError("connection lost")
-    monkeypatch.setattr(db, "save_week", save)
-    with pytest.raises(psycopg.OperationalError, match="connection lost"):
-        run_update(lost, tmp_path, monkeypatch, [FILE], fetch_nothing(tmp_path))
+def test_overview_counts(store):
+    """One lithium patent a week for two years, two in the newest week, one of them also by a second company."""
+    def fact(n, owners=("Cell Co., Ltd.",), codes=("H01M10/0525",)):
+        return {"id": f"US{n}B2", "application": str(n), "filed": "2026-01", "title": f"T{n}", "owners": list(owners), "codes": list(codes)}
+    newest = date(2026, 6, 16)
+    for i in range(104):
+        for doc_type, week in (("grant", newest - timedelta(weeks=i)), ("application", newest + timedelta(days=2, weeks=-i))):
+            facts = [fact(i)] if doc_type == "grant" else []
+            if doc_type == "grant" and i == 0:
+                facts += [fact(500, ["CELL CO LTD", "Volt Inc."]), fact(501, ["Volt Inc."], ["H01M8/10"])]
+            store.save_week(FILE._replace(doc_type=doc_type, week=week), ["batteries"], 100, facts)
+    result = overview.build(store, "batteries", SETTINGS)
+    assert result["us"]["grant"] == {"now": 5200, "before": 5200}
+    assert result["companies"]["grant:core"] == [{"name": "Cell", "now": 53, "before": 52}, {"name": "Volt", "now": 1, "before": 0}]
+    assert result["companies"]["grant:all"][1] == {"name": "Volt", "now": 2, "before": 0}  # fuel cells included
+    lithium = result["topics"]["grant:core"][0]
+    assert (lithium["now"], lithium["before"], lithium["years"]) == (53, 52, [52, 53])
+    assert lithium["leaders"] == [{"name": "Cell", "now": 53}, {"name": "Volt", "now": 1}]
+    assert result["weeks"][-2] == {"week": "2026-06-16", "type": "grant", "core": 2, "all": 3}
+    assert [(p["id"], p["core"], p["topics"]) for p in result["recent"]] == \
+        [("US0B2", True, ["Lithium"]), ("US500B2", True, ["Lithium"]), ("US501B2", False, [])]
+    assert result["filings"] == [{"month": "2026-01", "core": 105, "all": 106}]

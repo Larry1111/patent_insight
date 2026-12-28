@@ -8,9 +8,6 @@ ROOT = re.compile(rb"<us-patent-(?:grant|application)[ >]")
 CPC_BLOCK = re.compile(rb"<classifications-cpc>.*?</classifications-cpc>", re.S)
 CPC_CLASS = re.compile(rb"<section>(\w)</section>\s*<class>(\w+)</class>\s*<subclass>(\w)</subclass>")
 
-REFERS_TO_CLAIM = re.compile(r"\bclaims?\s+\d", re.I)
-CANCELLED = re.compile(r"^[\d\s.,\-–]*\(?\s*cancel", re.I)
-
 
 class BadFile(Exception):
     pass
@@ -54,54 +51,38 @@ def cpc_codes(root):
     return list(dict.fromkeys(codes))
 
 
-def claims(root):
-    """The independent claims, as (position, text). They define the invention; the others only narrow it."""
-    found = []
-    for claim in root.findall(".//claims/claim"):
-        body = text(claim)
-        if body and not CANCELLED.match(body):
-            # Some references to other claims are not marked up, so the text is checked too.
-            independent = claim.find(".//claim-ref") is None and not REFERS_TO_CLAIM.search(body)
-            found.append((independent, body))
-    kept = [(position, body) for position, (independent, body) in enumerate(found, 1) if independent]
-    # A few patents have a slip in the numbering that makes every claim refer to another.
-    return kept or [(1, body) for _, body in found[:1]]
-
-
-def parties(root):
-    found = []
-    for role, path in (("assignee", ".//assignees/assignee"), ("applicant", ".//us-applicants/us-applicant")):
+def owners(root):
+    """Names as printed. Assignees own the patent; without one, the applicants do."""
+    for path in (".//assignees/assignee", ".//us-applicants/us-applicant"):
+        found = []
         for party in root.findall(path):
             person = " ".join(filter(None, (party.findtext(".//first-name"), party.findtext(".//last-name"))))
-            name = " ".join((party.findtext(".//orgname") or person).split())
-            if name:
-                found.append((role, name, party.findtext(".//address/country")))
-    return found
+            found.append(" ".join((party.findtext(".//orgname") or person).replace("|", " ").split()))
+        if any(found):
+            return list(dict.fromkeys(filter(None, found)))
+    return []
 
 
-def parse_document(raw, doc_type):
+def parse_document(raw, classes):
     root = ET.fromstring(raw)
     published = root.find(".//publication-reference/document-id")
     applied = root.find(".//application-reference/document-id")
     number, kind = published.findtext("doc-number"), published.findtext("kind")
     return {
         "id": f"US{re.sub(r'^([A-Z]*)0+', r'\1', number)}{kind}",
-        "doc_type": doc_type,
-        "kind": kind,
-        "application_number": applied.findtext("doc-number"),
-        "filed_on": day(applied.findtext("date")),
-        "published_on": day(published.findtext("date")),
+        "application": applied.findtext("doc-number"),
+        "filed": str(day(applied.findtext("date")) or "")[:7],  # the month is enough
+        "published": day(published.findtext("date")),
         "title": text(root.find(".//invention-title")),
-        "abstract": text(root.find("abstract")),
-        "cpc": cpc_codes(root),
-        "claims": claims(root),
-        "parties": parties(root),
+        "owners": owners(root),
+        "codes": [c for c in cpc_codes(root) if c.startswith(classes)],
     }
 
 
 def read_weekly_file(path, doc_type, fields):
     """Return (total patents in the file, [patents in our fields]). `fields` maps field -> CPC classes."""
     total, documents = 0, []
+    ours = tuple({c for wanted in fields.values() for c in wanted})
     with zipfile.ZipFile(path) as archive:
         names = [n for n in archive.namelist() if n.lower().endswith(".xml")]
         if len(names) != 1:
@@ -113,7 +94,8 @@ def read_weekly_file(path, doc_type, fields):
                 total += 1
                 block = CPC_BLOCK.search(raw)
                 classes = {b"".join(m).decode() for m in CPC_CLASS.findall(block.group())} if block else set()
-                matched = [f for f, wanted in fields.items() if classes & set(wanted)]
-                if matched:
-                    documents.append(parse_document(raw, doc_type) | {"fields": matched})
+                if classes & set(ours):
+                    document = parse_document(raw, ours)
+                    if document["codes"]:  # a class can also appear only in a combination, which isn't a topic
+                        documents.append(document)
     return total, documents

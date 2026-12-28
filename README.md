@@ -1,19 +1,15 @@
 # Patent Insight
 
-Shows where invention in a technical field is heading. The first field is batteries. See [PLAN.md](PLAN.md) for the design and progress.
+Shows where invention in a technical field is heading, starting with batteries: how much is being filed, which topics are growing, and who is driving them. Every patent links to its full text on Google Patents. See [PLAN.md](PLAN.md) for the design.
 
-So far this repository has the data loader and the dashboard's overview page. Claim insights and the MCP server come next.
+There is no database. The repository holds a few facts about each patent (number, dates, owner and topic codes), about 11 MB for five years.
 
-## Load the data
+## Update the data
 
-You need Python 3.12 or newer, Postgres 14 or newer, and a free [USPTO Open Data Portal](https://data.uspto.gov/apis/getting-started) API key.
+You need Python 3.12 or newer and a free [USPTO Open Data Portal](https://data.uspto.gov/apis/getting-started) API key.
 
 ```bash
 pip install -r requirements.txt
-```
-
-```bash
-export DATABASE_URL=postgresql://user:password@localhost/patents
 ```
 
 ```bash
@@ -24,75 +20,47 @@ export USPTO_API_KEY=your-key
 python -m loader update
 ```
 
-The first run loads five years, about 520 weekly files. After that, the same command loads only what's new, so run it weekly. It is safe to stop and run again.
+This downloads only the weeks that are new, about 300 MB a week, keeps the facts we need and deletes the download. It is safe to stop and run again.
+
+## Build the page
+
+You need Node 22 or newer.
 
 ```bash
-python -m loader status
+cd web && npm install && npm run build
 ```
 
-## Hosted database
-
-The hosted copy is the Supabase project `patent-insight`, on the free plan. [A GitHub Actions job](.github/workflows/update.yml) updates it every Wednesday and Friday and keeps the last five years. It needs two repository secrets:
-
-| Secret | Value |
-|---|---|
-| `DATABASE_URL` | Supabase's **Session pooler** connection string, with the database password filled in |
-| `USPTO_API_KEY` | Your USPTO key |
-
-- The free plan allows 500 MB for all projects in the account together. Five years take about 355 MB, because only independent claims are stored. The job stops loading once the database passes 420 MB.
-- Tables are closed to Supabase's public web API. Only the database password opens them.
-
-## Open the dashboard
-
-You need Node 22 or newer and a loaded database.
-
-```bash
-cd web && npm install
-```
-
-```bash
-npm run dev
-```
-
-Then open http://localhost:3000. It reads `DATABASE_URL`, the same as the loader.
-
-To save the page as one HTML file that works without the database:
-
-```bash
-npm run snapshot -- snapshot/index.html
-```
+Then open `web/dist/index.html`. It is one file and needs no server.
 
 ## How it works
 
-- Every Tuesday (grants) and Thursday (applications) the USPTO publishes one file with every US patent of the week. The loader keeps the patents in our fields and deletes the file.
-- When the USPTO reissues a week, the loader replaces that week.
+- Every Tuesday (grants) and Thursday (applications) the USPTO publishes one file with every US patent of the week. When it reissues a week, the loader replaces that week.
 - A file that looks cut off is reported and not loaded, so it can't overwrite good data.
 - If the USPTO download limit is reached, the run stops. Run it again later to continue.
-- The command exits with an error if a week failed or no new file has appeared for 10 days, so a scheduler can alert you.
+- The command exits with an error if a week failed or no new file has appeared for 10 days.
 
-- Fields and their topics are defined in [fields.toml](fields.toml). Adding a field makes the next update download every week again. Changing topics only needs `python -m loader refresh`.
-- [loader/companies.toml](loader/companies.toml) lists names that belong to one company but differ by more than spelling. Run `python -m loader refresh` after editing it.
-- The queries behind the page are in [web/lib/overview.ts](web/lib/overview.ts). The MCP server will use the same ones.
-
-| Table | Holds |
+| File | Holds |
 |---|---|
-| `documents` | One row per publication, with dates, title, abstract, background and CPC codes |
-| `claims` | Every claim, marked independent or not |
-| `parties` | Assignees and applicants as printed |
-| `document_fields` | Which fields a patent belongs to |
-| `source_files` | Which weekly files are loaded |
-| `company_names`, `document_companies` | Which company each printed name belongs to, and who owns each patent |
-| `topics`, `document_topics` | Topics from CPC codes, and the patents in them |
+| `data/patents/` | One small file per week, one line per patent |
+| `data/weeks.csv` | Which weeks are loaded, and how many US patents each had in total |
+| `data/titles.csv` | Titles for the newest week only |
+| `data/batteries-overview.json` | Every number on the page, worked out by [loader/overview.py](loader/overview.py) |
+| [fields.toml](fields.toml) | The field and its topics, as patent office codes |
+| [loader/companies.toml](loader/companies.toml) | Names that belong to one company but differ by more than spelling |
 
-An application and its later grant are two rows with the same `application_number`.
+After editing either `.toml` file, redo the numbers without downloading anything:
+
+```bash
+python -m loader overview
+```
+
+Adding a new field needs five years of files to be read again (83 GB of downloads, not kept).
 
 ## Test
 
 ```bash
-TEST_DATABASE_URL=postgresql://user:password@localhost/patents_test pytest
+pip install pytest && pytest
 ```
-
-The test database is wiped on every run. Without `TEST_DATABASE_URL`, the database tests are skipped.
 
 ```bash
 cd web && npm test && npm run check

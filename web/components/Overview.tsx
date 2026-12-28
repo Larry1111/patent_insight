@@ -1,5 +1,4 @@
-"use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   FILING_LAG_MONTHS, byGrowth, count, filingsCompleteUntil, formatDate, growth, signed, weekly, years,
 } from "../lib/stats";
@@ -16,10 +15,11 @@ const upDown = (percent: number | null) =>
   Math.round(percent) === 0 ? "are level with last year" :
   `are ${percent > 0 ? "up" : "down"} ${Math.abs(Math.round(percent))}% in a year`;
 
-export function Overview({ data, snapshot }: { data: Data; snapshot?: boolean }) {
+export function Overview({ data }: { data: Data }) {
   const [type, setType] = useState<DocType>("application");
   const [wide, setWide] = useState(false);
   const [view, setView] = useState<View>("weekly");
+  const [topic, setTopic] = useState("");
   const scope: Scope = wide ? "all" : "core";
   const singular = (name: string) => name.toLowerCase().replace(/ies$/, "y").replace(/s$/, "");
   const field = singular(data.field.name) + (wide && data.field.outside ? ` and ${singular(data.field.outside)}` : "");
@@ -38,6 +38,7 @@ export function Overview({ data, snapshot }: { data: Data; snapshot?: boolean })
   const uses = byGrowth(data.topics[`${type}:${scope}`].filter((t) => t.kind === "use"));
   const companies = data.companies[`${type}:${scope}`];
   const entrants = data.entrants[scope];
+  const newestPatents = data.recent.filter((r) => r.type === type && (wide || r.core));
 
   return (
     <main>
@@ -72,9 +73,14 @@ export function Overview({ data, snapshot }: { data: Data; snapshot?: boolean })
         <h2>{topics[0] ? `Fastest growing: ${topics[0].name.toLowerCase()}` : "Topics"}</h2>
         <p className="lead">
           {PLURAL[type]} in the last 52 weeks against the 52 before. Anything above the {field} total is taking a bigger share of
-          the field. A patent can be in several topics.
+          the field. A patent can be in several topics. Open a topic to see who leads it and its newest patents.
         </p>
-        <Growth items={topics} total={{ name: `All ${field} ${what}`, now: last(type), before: prior(type) }} />
+        <Growth items={topics} total={{ name: `All ${field} ${what}`, now: last(type), before: prior(type) }}
+          detail={(t) => (
+            <Detail topic={t} what={what} years={totals[type].map((y) => y.to.slice(0, 4))}
+              patents={newestPatents.filter((r) => r.topics.includes(t.name))}
+              showAll={() => { setTopic(t.name); document.getElementById("newest")?.scrollIntoView(); }} />
+          )} />
         {uses.length > 0 && (
           <>
             <h3>By stated use</h3>
@@ -103,14 +109,14 @@ export function Overview({ data, snapshot }: { data: Data; snapshot?: boolean })
         </div>
       </section>
 
-      <Latest data={data} type={type} scope={scope} />
+      <Latest data={data} type={type} patents={newestPatents} topic={topic} setTopic={setTopic} />
 
       <footer className="band">
         <div className="inner notes">
           <h2>About these numbers</h2>
           <p>
             US patents only, from USPTO weekly files, {formatDate(data.first)} to {formatDate(data.latest.application)}.
-            {snapshot ? " This page is a saved copy and doesn't update by itself." : ""} An application shows what a company wants to
+            {" "}An application shows what a company wants to
             protect; a grant shows what it got. The same invention can appear as both.
           </p>
           <p>
@@ -142,7 +148,7 @@ function Volume({ data, view, type, scope, lines, totals }: {
     );
   }
   if (view === "filed") {
-    const months = data.filings.filter((f) => f.month > data.first.slice(0, 7));
+    const months = data.filings;
     const complete = filingsCompleteUntil(data.latest.application);
     const from = months.findIndex((m) => m.month > complete);
     return (
@@ -199,27 +205,70 @@ const Table = ({ head, rows }: { head: string[]; rows: string[][] }) => (
   </details>
 );
 
-function Growth({ items, total }: { items: (Topic & { percent: number })[]; total?: Count }) {
-  const all = total ? byGrowth([...items, { ...total, kind: "topic" as const, percent: 0 }], 1) : items;
+type Ranked = Topic & { percent: number };
+function Growth({ items, total, detail }: { items: Ranked[]; total?: Count; detail?: (topic: Ranked) => ReactNode }) {
+  const all = total ? byGrowth([...items, { ...total, kind: "topic" as const, years: [], leaders: [], percent: 0 }], 1) : items;
   const most = Math.max(...all.map((t) => t.percent), 0);
   const least = Math.min(...all.map((t) => t.percent), 0);
   const span = Math.max(most - least, 1);
   return (
     <ol className="growth">
-      {all.map((t) => (
-        <li key={t.name} className={t.name === total?.name ? "total" : undefined}>
-          <span className="name">{t.name}</span>
-          <span className="track">
-            <i style={{
-              left: `${(100 * (Math.min(t.percent, 0) - least)) / span}%`,
-              width: `${(100 * Math.abs(t.percent)) / span}%`,
-            }} className={t.percent < 0 ? "down" : undefined} />
-          </span>
-          <b>{signed(t.percent)}</b>
-          <span className="n">{count(t.before)} to {count(t.now)}</span>
-        </li>
-      ))}
+      {all.map((t) => {
+        const isTotal = t.name === total?.name;
+        const row = (
+          <>
+            <span className="name">{t.name}</span>
+            <span className="track">
+              <i style={{
+                left: `${(100 * (Math.min(t.percent, 0) - least)) / span}%`,
+                width: `${(100 * Math.abs(t.percent)) / span}%`,
+              }} className={t.percent < 0 ? "down" : undefined} />
+            </span>
+            <b>{signed(t.percent)}</b>
+            <span className="n">{count(t.before)} to {count(t.now)}</span>
+          </>
+        );
+        return (
+          <li key={t.name} className={isTotal ? "total" : undefined}>
+            {detail && !isTotal
+              ? <details name="topic"><summary className="row">{row}</summary>{detail(t)}</details>
+              : <div className="row">{row}</div>}
+          </li>
+        );
+      })}
     </ol>
+  );
+}
+
+function Detail({ topic, what, years, patents, showAll }: {
+  topic: Topic; what: string; years: string[]; patents: Recent[]; showAll: () => void;
+}) {
+  const most = Math.max(...topic.years, 1);
+  return (
+    <div className="detail">
+      <div>
+        <h3>{what === "grants" ? "Grants" : "Applications"} a year</h3>
+        <ol className="bars">
+          {topic.years.map((n, i) => (
+            <li key={years[i]}><b>{count(n)}</b><i style={{ height: `${(64 * n) / most}px` }} /><span>{years[i]}</span></li>
+          ))}
+        </ol>
+      </div>
+      <div>
+        <h3>Who leads</h3>
+        <ol className="leaders">{topic.leaders.map((c) => <li key={c.name}><span>{c.name}</span><b>{count(c.now)}</b></li>)}</ol>
+      </div>
+      <div>
+        <h3>Newest patents</h3>
+        {patents.length === 0 && <p>None in the newest week.</p>}
+        <ul className="examples">
+          {patents.slice(0, 3).map((p) => (
+            <li key={p.id}><a href={link(p.id)} target="_blank" rel="noreferrer">{p.title}</a><span>{p.companies.join(", ")}</span></li>
+          ))}
+        </ul>
+        {patents.length > 3 && <button type="button" className="more" onClick={showAll}>Show all {patents.length}</button>}
+      </div>
+    </div>
   );
 }
 
@@ -240,21 +289,21 @@ function Companies({ items }: { items: Count[] }) {
   );
 }
 
-function Latest({ data, type, scope }: { data: Data; type: DocType; scope: Scope }) {
+function Latest({ data, type, patents, topic, setTopic }: {
+  data: Data; type: DocType; patents: Recent[]; topic: string; setTopic: (topic: string) => void;
+}) {
   const [text, setText] = useState("");
-  const [topic, setTopic] = useState("");
   const [limit, setLimit] = useState(PAGE);
-  const inSlice = data.recent.filter((r) => r.type === type && (scope === "all" || r.core));
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = inSlice.filter((r) => {
+  const found = patents.filter((r) => {
     const all = `${r.title} ${r.companies.join(" ")} ${r.id}`.toLowerCase();
     return (!topic || r.topics.includes(topic)) && words.every((w) => all.includes(w));
   });
   const topics = data.topics[`${type}:all`].filter((t) => t.kind === "topic").map((t) => t.name).sort();
   return (
-    <section className="inner">
+    <section className="inner" id="newest">
       <h2>Newest {type === "application" ? "applications" : "grants"}</h2>
-      <p className="lead">All {count(inSlice.length)} published on {formatDate(data.latest[type])}. Each number opens the full patent on Google Patents.</p>
+      <p className="lead">All {count(patents.length)} published on {formatDate(data.latest[type])}. Each number opens the full patent on Google Patents.</p>
       <div className="filters">
         <input id="find" type="search" placeholder="Search titles and companies" aria-label="Search titles and companies"
           value={text} onChange={(e) => { setText(e.target.value); setLimit(PAGE); }} />
@@ -271,9 +320,11 @@ function Latest({ data, type, scope }: { data: Data; type: DocType; scope: Scope
   );
 }
 
+const link = (id: string) => `https://patents.google.com/patent/${id}/en`;
+
 const Patent = ({ patent: p }: { patent: Recent }) => (
   <li>
-    <a href={`https://patents.google.com/patent/${p.id}/en`} target="_blank" rel="noreferrer">{p.id}</a>
+    <a href={link(p.id)} target="_blank" rel="noreferrer">{p.id}</a>
     <div><b>{p.title}</b><span>{p.companies.join(", ")}</span></div>
     <span className="tags">{p.topics.join(", ")}</span>
   </li>
