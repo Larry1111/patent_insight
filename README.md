@@ -32,7 +32,11 @@ cd web && npm install && npm run build
 
 Then open `web/dist/index.html`. It is one file and needs no server.
 
-## Use it as an app
+## The phone app
+
+[app/](app/) is the Flutter app meant for the App Store. It is built and tested, but not in the store yet.
+
+## Use the web page as an app
 
 Open <https://battery-patents.patent-insight.workers.dev> on a phone or computer.
 

@@ -1,4 +1,4 @@
-// The installable web app at /, and a read-only MCP server at /mcp. One Cloudflare Worker, no database:
+// The installable web app at /, the numbers for the phone app at /data, and a read-only MCP server at /mcp. One Cloudflare Worker, no database:
 // both come from files in the GitHub repository, so pushing new data there updates them.
 const REPO = "https://raw.githubusercontent.com/larry1111/patent_insight/HEAD/";
 const DATA = `${REPO}data/batteries-`;
@@ -144,15 +144,16 @@ async function call({ name, arguments: args } = {}) {
   }
 }
 
-const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", webmanifest: "application/manifest+json", png: "image/png", woff2: "font/woff2" };
-const SITE = new Set(["index.html", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png",
+const TYPES = { json: "application/json", html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", webmanifest: "application/manifest+json", png: "image/png", woff2: "font/woff2" };
+const SITE = new Set(["index.html", "privacy.html", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png",
   "display-700.woff2", "text-400.woff2", "text-600.woff2"]);
+const NUMBERS = new Set(["data/batteries-overview.json", "data/batteries-companies.json"]); // read by the phone app
 
 async function site(request, name) {
-  if (!SITE.has(name)) return new Response("Not found\n", { status: 404 });
+  if (!SITE.has(name) && !NUMBERS.has(name)) return new Response("Not found\n", { status: 404 });
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   let reply;
-  try { reply = await fetch(`${REPO}site/${name}`, { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 600, "300-599": 0 } }, signal: AbortSignal.timeout(10_000) }); } catch (error) { reply = { status: String(error) }; }
+  try { reply = await fetch(`${REPO}${NUMBERS.has(name) ? "" : "site/"}${name}`, { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 600, "300-599": 0 } }, signal: AbortSignal.timeout(10_000) }); } catch (error) { reply = { status: String(error) }; }
   if (!reply.ok) {
     console.error(JSON.stringify({ message: "could not load page file", name, status: reply.status }));
     return new Response("The page can't be reached right now. Try again in a few minutes.\n", { status: 502, headers: { "Cache-Control": "no-store" } });

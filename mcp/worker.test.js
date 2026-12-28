@@ -92,7 +92,13 @@ test("the app's files are served, and nothing else", async () => {
     assert.equal(reply.status, 200, path);
     assert.deepEqual(Buffer.from(await reply.arrayBuffer()), file(`../site${path}`));
   }
-  for (const path of ["/data", "/../README.md", "/%2e%2e/README.md", "/constructor", "/site/index.html"]) {
+  for (const name of ["overview", "companies"]) {
+    const reply = await get(`/data/batteries-${name}.json`);
+    assert.equal(reply.headers.get("content-type"), "application/json");
+    assert.equal(await reply.text(), read(`../data/batteries-${name}.json`));
+  }
+  assert.match(await (await get("/privacy.html")).text(), /Privacy/);
+  for (const path of ["/data", "/data/weeks.csv", "/data/../README.md", "/../README.md", "/%2e%2e/README.md", "/constructor", "/site/index.html"]) {
     const reply = await get(path);
     assert.equal(reply.status, 404, path);
     await reply.text();
