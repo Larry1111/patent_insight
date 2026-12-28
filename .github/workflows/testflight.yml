@@ -1,0 +1,64 @@
+# Builds the iPhone app, signs it and sends it to TestFlight. Runs only when started by hand.
+# Needs three Actions secrets made from one App Store Connect API key: ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY.
+name: Send to TestFlight
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: testflight
+jobs:
+  account:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      team: ${{ steps.apple.outputs.team }}
+      ready: ${{ steps.apple.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: apple
+        run: node .github/appstore.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+  upload:
+    needs: account
+    if: needs.account.outputs.ready == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Flutter
+        run: |
+          git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: cp ../data/batteries-*.json assets/data/
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test
+      - run: flutter build ios --release --no-codesign --build-number ${{ github.run_number }}
+      - name: Pack
+        run: |
+          xcodebuild archive -quiet -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/app.xcarchive" CODE_SIGNING_ALLOWED=NO
+      - name: Sign and upload
+        env:
+          TEAM: ${{ needs.account.outputs.team }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT
+          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/key.p8"
+          options="$RUNNER_TEMP/options.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$TEAM" "$options"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$options" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "::notice::Sent to TestFlight"
