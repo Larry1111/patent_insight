@@ -3,19 +3,21 @@ import {
   FILING_LAG_MONTHS, byGrowth, count, filingsCompleteUntil, formatDate, growth, signed, weekly, years,
 } from "../lib/stats";
 import type { Count, DocType, Overview as Data, Recent, Scope, Topic } from "../lib/types";
+import { InstallButton, InstallHint, OfflineNote } from "./App";
 import { Choice, TimeChart, YearChart } from "./charts";
 
 type View = "weekly" | "yearly" | "filed";
 const COLOR: Record<DocType, string> = { application: "var(--applications)", grant: "var(--grants)" };
 const PLURAL: Record<DocType, string> = { application: "Applications", grant: "Grants" };
-const PAGE = 12;
+const PAGE = 8;
+const TOP = 10;
 
 const upDown = (percent: number | null) =>
   percent === null ? "have too little history to compare" :
   Math.round(percent) === 0 ? "are level with last year" :
   `are ${percent > 0 ? "up" : "down"} ${Math.abs(Math.round(percent))}% in a year`;
 
-export function Overview({ data }: { data: Data }) {
+export function Overview({ data, app }: { data: Data; app?: boolean }) {
   const [type, setType] = useState<DocType>("application");
   const [wide, setWide] = useState(false);
   const [view, setView] = useState<View>("weekly");
@@ -42,8 +44,9 @@ export function Overview({ data }: { data: Data }) {
 
   return (
     <main>
-      <header className="band">
+      <header className="band" id="trend">
         <div className="inner">
+          {app && <OfflineNote />}
           <div className="top">
             <h1>US {field} patent {what} {upDown(total)}</h1>
             <div className="controls">
@@ -54,6 +57,7 @@ export function Overview({ data }: { data: Data }) {
                   Include {data.field.outside.toLowerCase()}
                 </label>
               )}
+              {app && <InstallButton />}
             </div>
           </div>
           <dl className="figures">
@@ -69,7 +73,7 @@ export function Overview({ data }: { data: Data }) {
         </div>
       </header>
 
-      <section className="inner">
+      <section className="inner" id="topics">
         <h2>{topics[0] ? `Fastest growing: ${topics[0].name.toLowerCase()}` : "Topics"}</h2>
         <p className="lead">
           {PLURAL[type]} in the last 52 weeks against the 52 before. Anything above the {field} total is taking a bigger share of
@@ -89,7 +93,7 @@ export function Overview({ data }: { data: Data }) {
         )}
       </section>
 
-      <section className="pale">
+      <section className="pale" id="companies">
         <div className="inner two">
           <div>
             <h2>{companies[0]?.name} published the most {what}</h2>
@@ -113,6 +117,7 @@ export function Overview({ data }: { data: Data }) {
 
       <footer className="band">
         <div className="inner notes">
+          {app && <InstallHint />}
           <h2>About these numbers</h2>
           <p>
             US patents only, from USPTO weekly files, {formatDate(data.first)} to {formatDate(data.latest.application)}.
@@ -126,6 +131,9 @@ export function Overview({ data }: { data: Data }) {
           </p>
         </div>
       </footer>
+      <nav className="jump" aria-label="Sections">
+        <a href="#trend">Trend</a><a href="#topics">Topics</a><a href="#companies">Companies</a><a href="#newest">Newest</a>
+      </nav>
     </main>
   );
 }
@@ -273,10 +281,12 @@ function Detail({ topic, what, years, patents, showAll }: {
 }
 
 function Companies({ items }: { items: Count[] }) {
+  const [all, setAll] = useState(false);
   const most = items[0]?.now ?? 1;
   return (
+    <>
     <ol className="companies">
-      {items.map((c, i) => (
+      {(all ? items : items.slice(0, TOP)).map((c, i) => (
         <li key={c.name}>
           <span className="rank">{i + 1}</span>
           <span className="name">{c.name}</span>
@@ -286,6 +296,8 @@ function Companies({ items }: { items: Count[] }) {
         </li>
       ))}
     </ol>
+    {items.length > TOP && <button type="button" className="more" onClick={() => setAll(!all)}>{all ? `Show the top ${TOP}` : `Show all ${items.length}`}</button>}
+    </>
   );
 }
 
@@ -303,7 +315,7 @@ function Latest({ data, type, patents, topic, setTopic }: {
   return (
     <section className="inner" id="newest">
       <h2>Newest {type === "application" ? "applications" : "grants"}</h2>
-      <p className="lead">All {count(patents.length)} published on {formatDate(data.latest[type])}. Each number opens the full patent on Google Patents.</p>
+      <p className="lead">All {count(patents.length)} published on {formatDate(data.latest[type])}. Each title opens the full patent on Google Patents.</p>
       <div className="filters">
         <input id="find" type="search" placeholder="Search titles and companies" aria-label="Search titles and companies"
           value={text} onChange={(e) => { setText(e.target.value); setLimit(PAGE); }} />
@@ -324,8 +336,8 @@ const link = (id: string) => `https://patents.google.com/patent/${id}/en`;
 
 const Patent = ({ patent: p }: { patent: Recent }) => (
   <li>
-    <a href={link(p.id)} target="_blank" rel="noreferrer">{p.id}</a>
-    <div><b>{p.title}</b><span>{p.companies.join(", ")}</span></div>
+    <span className="number">{p.id}</span>
+    <div><a href={link(p.id)} target="_blank" rel="noreferrer">{p.title}</a><span>{p.companies.join(", ")}</span></div>
     <span className="tags">{p.topics.join(", ")}</span>
   </li>
 );

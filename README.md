@@ -32,9 +32,18 @@ cd web && npm install && npm run build
 
 Then open `web/dist/index.html`. It is one file and needs no server.
 
+## Use it as an app
+
+Open <https://battery-patents.patent-insight.workers.dev> on a phone or computer.
+
+- iPhone and iPad: in Safari, tap Share, then Add to Home Screen.
+- Android and computers: use Install app, on the page or in the browser menu.
+
+It opens offline with the last numbers it loaded. `npm run build` in `web/` writes the app to `site/`, and the Worker below serves those files from GitHub, so pushing `site/` updates the app.
+
 ## Ask Claude about it
 
-[mcp/worker.js](mcp/worker.js) is a small read-only MCP server for Cloudflare Workers. It answers from the JSON files in `data/` on GitHub, so it is up to date as soon as new data is pushed.
+[mcp/worker.js](mcp/worker.js) is a small Cloudflare Worker with a read-only MCP server. It also serves the app. It answers from the JSON files in `data/` on GitHub, so it is up to date as soon as new data is pushed.
 
 | Tool | Answers |
 |---|---|

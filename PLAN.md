@@ -39,6 +39,7 @@ USPTO weekly files --> loader (Python) --> small files in data/ --> overview.jso
 | Overview page | Done, with leaders and newest patents for each topic |
 | Weekly update | A Claude scheduled task runs it every Friday, saves the data here and refreshes the page |
 | MCP server | Online on Cloudflare's free plan: `https://battery-patents.patent-insight.workers.dev/mcp` |
+| Phone and computer app | An installable web page at `https://battery-patents.patent-insight.workers.dev`, updated by the same Friday refresh |
 | More fields | Later |
 
 ## 5. Decisions
@@ -48,6 +49,7 @@ USPTO weekly files --> loader (Python) --> small files in data/ --> overview.jso
 | 2026-12-27 | Start with batteries |
 | 2026-12-28 | **Keep it small.** Store facts for trends only, not patent text. This took five years of data from 862 MB to 11 MB and removed the need for a database, so the Supabase project is no longer used. |
 | 2026-12-28 | Claim analysis is dropped from the plan. The [labelling trial](trials/labelling/README.md) stays for reference. |
+| 2026-12-28 | Make the page installable instead of building in Flutter: one link for every device, with much less to build. |
 
 ## 6. Checks
 

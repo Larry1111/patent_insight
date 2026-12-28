@@ -23,7 +23,14 @@ p, ul, ol, dl { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 b { font-weight: 600; }
 a { color: inherit; text-underline-offset: 3px; }
-.inner { max-width: 1240px; margin-inline: auto; padding-inline: max(4vw, 16px); }
+.inner { max-width: 1240px; margin-inline: auto; padding-inline: max(4vw, 16px, env(safe-area-inset-left)) max(4vw, 16px, env(safe-area-inset-right)); }
+header.band { padding-top: calc(clamp(24px, 3.4vw, 44px) + env(safe-area-inset-top)); }
+.install { border: 1px solid #fff; border-radius: 8px; font-weight: 600; }
+.hint { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; margin: 0 0 20px !important; width: fit-content; }
+.jump { display: none; }
+/* Keeps the iPhone status bar readable over white sections. */
+body::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 2; height: env(safe-area-inset-top); background: var(--band); }
+[id] { scroll-margin-top: env(safe-area-inset-top); }
 section.inner, .pale > .inner { padding-block: clamp(36px, 5vw, 64px); }
 .pale { background: var(--pale); }
 .lead { color: var(--soft); max-width: 66ch; margin: 8px 0 22px; }
@@ -107,7 +114,8 @@ th { position: sticky; top: 0; background: var(--band); }
 input[type="search"], select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--soft); border-radius: 8px; min-height: 44px; padding: 8px 12px; }
 input[type="search"] { flex: 1 1 260px; max-width: 420px; }
 .patents li { display: grid; grid-template-columns: 11em minmax(0, 1fr) minmax(0, 17em); gap: 2px 20px; padding: 11px 0; border-top: 1px solid var(--rule); }
-.patents a { font-variant-numeric: tabular-nums; }
+.patents a { font-weight: 600; }
+.number { color: var(--soft); font-size: 15px; font-variant-numeric: tabular-nums; }
 .patents div span { display: block; color: var(--soft); }
 .tags { color: var(--soft); font-size: 15px; }
 .more { border: 1px solid var(--soft); margin-top: 14px; padding-inline: 20px; min-height: 44px; }
@@ -119,7 +127,14 @@ input[type="search"] { flex: 1 1 260px; max-width: 420px; }
 @media (max-width: 600px) {
   .figures { gap: 16px; }
   .figures dt, .figures p { font-size: 13px; }
-  .growth .row { grid-template-columns: minmax(0, 1fr) 3.4em 7.6em; }
+  .growth .row { grid-template-columns: minmax(0, 1fr) 3.4em; }
+  .growth .row .n { display: none; }
+  .growth summary { min-height: 44px; }
+  .patents li { padding-block: 14px; }
+  select { flex: 1 1 100%; }
+  body { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .jump { position: fixed; inset: auto 0 0; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--band); color: #fff; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid #2a3f75; }
+  .jump a { display: grid; place-items: center; min-height: 55px; text-decoration: none; font-weight: 600; font-size: 15px; }
   .growth .track { grid-column: 1 / -1; grid-row: 2; height: 10px; }
   .companies li { grid-template-columns: 1.6em minmax(0, 1fr) 3.4em 3.4em; }
   .companies .track { grid-column: 2 / -1; grid-row: 2; height: 8px; }

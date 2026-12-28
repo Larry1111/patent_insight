@@ -6,13 +6,14 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Miniflare, Response } from "miniflare";
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const file = (path) => readFileSync(new URL(path, import.meta.url));
+const read = (path) => file(path).toString();
 const overview = JSON.parse(read("../data/batteries-overview.json"));
 const start = (outboundService) => new Miniflare({ modules: true, script: read("worker.js"), compatibilityDate: "2026-08-01", outboundService });
 let server, client, url, fetches = 0;
 
 before(async () => {
-  server = start((request) => { fetches++; return new Response(read(`../data/${request.url.split("/").pop()}`)); });
+  server = start((request) => { fetches++; return new Response(file(`..${request.url.split("/HEAD")[1]}`)); });
   url = new URL("/mcp", await server.ready);
   client = new Client({ name: "test", version: "1" });
   await client.connect(new StreamableHTTPClientTransport(url));
@@ -69,10 +70,32 @@ test("mistakes get a useful answer", async () => {
 });
 
 test("the data is fetched once, and a failure is explained", async () => {
-  assert(fetches <= 2);
+  fetches = 0;
+  await run("battery_trends");
+  assert.equal(fetches, 0);
   const broken = start(() => new Response("no", { status: 503 }));
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "battery_trends" } });
   const reply = await (await broken.dispatchFetch("http://x/mcp", { method: "POST", body })).json();
   assert.match(reply.result.content[0].text, /can't be reached/);
   await broken.dispose();
+});
+
+test("the app's files are served, and nothing else", async () => {
+  const get = (path, method = "GET") => server.dispatchFetch(new URL(path, url), { method });
+  const page = await get("/");
+  assert.equal(page.headers.get("content-type"), "text/html; charset=utf-8");
+  assert.equal(await page.text(), read("../site/index.html"));
+  const files = [...readFileSync(new URL("../site/sw.js", import.meta.url), "utf8").matchAll(/"(\/[\w.-]+)"/g)].map((m) => m[1])
+    .concat(JSON.parse(read("../site/manifest.webmanifest")).icons.map((i) => i.src), "/apple-touch-icon.png", "/sw.js");
+  for (const path of files) {
+    const reply = await get(path);
+    assert.equal(reply.status, 200, path);
+    assert.deepEqual(Buffer.from(await reply.arrayBuffer()), file(`../site${path}`));
+  }
+  for (const path of ["/data", "/../README.md", "/%2e%2e/README.md", "/constructor", "/site/index.html"]) {
+    const reply = await get(path);
+    assert.equal(reply.status, 404, path);
+    await reply.text();
+  }
+  assert.equal((await get("/", "POST")).status, 405);
 });

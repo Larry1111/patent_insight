@@ -1,6 +1,7 @@
-// Read-only MCP server for the battery patent trends. One Cloudflare Worker, no database:
-// it answers from the same JSON files in data/ that the web page is built from.
-const DATA = "https://raw.githubusercontent.com/larry1111/patent_insight/HEAD/data/batteries-";
+// The installable web app at /, and a read-only MCP server at /mcp. One Cloudflare Worker, no database:
+// both come from files in the GitHub repository, so pushing new data there updates them.
+const REPO = "https://raw.githubusercontent.com/larry1111/patent_insight/HEAD/";
+const DATA = `${REPO}data/batteries-`;
 const FRESH_MS = 60 * 60 * 1000;
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -143,6 +144,26 @@ async function call({ name, arguments: args } = {}) {
   }
 }
 
+const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", webmanifest: "application/manifest+json", png: "image/png", woff2: "font/woff2" };
+const SITE = new Set(["index.html", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png",
+  "display-700.woff2", "text-400.woff2", "text-600.woff2"]);
+
+async function site(request, name) {
+  if (!SITE.has(name)) return new Response("Not found\n", { status: 404 });
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+  let reply;
+  try { reply = await fetch(`${REPO}site/${name}`, { cf: { cacheTtl: 600, cacheEverything: true }, signal: AbortSignal.timeout(10_000) }); } catch (error) { reply = { status: String(error) }; }
+  if (!reply.ok) {
+    console.error(JSON.stringify({ message: "could not load page file", name, status: reply.status }));
+    return new Response("The page can't be reached right now. Try again in a few minutes.\n", { status: 502, headers: { "Cache-Control": "no-store" } });
+  }
+  const type = name.slice(name.lastIndexOf(".") + 1);
+  return new Response(request.method === "HEAD" ? null : reply.body, { headers: {
+    "Content-Type": TYPES[type], "Cache-Control": type === "png" || type === "woff2" ? "public, max-age=86400" : "no-cache",
+    "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+  } });
+}
+
 async function answer({ method, params }) {
   if (method === "initialize") return { result: {
     protocolVersion: VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : VERSIONS[0],
@@ -158,8 +179,7 @@ async function answer({ method, params }) {
 export default {
   async fetch(request) {
     const { pathname } = new URL(request.url);
-    if (pathname === "/") return new Response("Battery patents MCP server. Add this address with /mcp at the end as a connector in Claude.\n");
-    if (pathname !== "/mcp") return new Response("Not found\n", { status: 404 });
+    if (pathname !== "/mcp") return site(request, pathname === "/" ? "index.html" : pathname.slice(1));
     if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
     const failed = (code, message) => Response.json({ jsonrpc: "2.0", id: null, error: { code, message } }, { status: 400 });
     if (+request.headers.get("content-length") > 100_000) return failed(-32600, "Request too large");
