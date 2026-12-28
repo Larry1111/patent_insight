@@ -37,7 +37,7 @@ USPTO weekly files --> loader (Python) --> small files in data/ --> overview.jso
 |---|---|
 | Five years of data | Done: 522 weekly files, none missing |
 | Overview page | Done, with leaders and newest patents for each topic |
-| Weekly update | A command. Not on a schedule yet. |
+| Weekly update | A Claude scheduled task runs it every Friday, saves the data here and refreshes the page |
 | MCP server | Next: ask about the same trends from Claude |
 | More fields | Later |
 
